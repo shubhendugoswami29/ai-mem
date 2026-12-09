@@ -150,6 +150,44 @@ describe("phase 4: claude-mem importer & launchd plist", () => {
     const hits = store.searchObservations({ query: "Tailwind" });
     expect(hits.length).toBe(1);
     expect(hits[0]?.harness).toBe("claude-code");
+
+    // Auto-linking: opening a real git repo whose basename matches imported "acme/web" or "web" merges observations
+    store.upsertProject({
+      id: "canonical_web_id",
+      name: "org/web",
+      rootPath: "/Users/dev/work/web",
+      gitRemote: "github.com/org/web",
+    });
+    // Also test direct basename match ("pyxis" -> "zolve/pyxis")
+    store.upsertProject({ id: "legacy_pyxis", name: "pyxis", rootPath: "pyxis", gitRemote: null });
+    store.createObservation({
+      projectId: "legacy_pyxis",
+      harness: "claude-code",
+      gitBranch: "main",
+      type: "decision",
+      title: "Use SG v2 collection options API",
+      narrative: "Switched from v1 to v2.",
+      files: [{ filePath: "SGService.java", action: "modified" }],
+      createdAt: "2026-11-15T10:40:00.000Z",
+    });
+    store.upsertProject({
+      id: "canonical_pyxis",
+      name: "zolve-innovations/pyxis",
+      rootPath: "/Users/dev/zolve/java/pyxis",
+      gitRemote: "github.com/zolve-innovations/pyxis",
+    });
+    const bundle = store.buildContextBundle({
+      id: "canonical_pyxis",
+      name: "zolve-innovations/pyxis",
+      rootPath: "/Users/dev/zolve/java/pyxis",
+      gitRemote: "github.com/zolve-innovations/pyxis",
+      gitBranch: "fix/plan",
+      gitDirtyFiles: [],
+    });
+    expect(bundle.recentObservations.length).toBe(1);
+    expect(bundle.userBanner).toContain("SGService.java");
+    expect(bundle.userBanner).toContain("Use SG v2 collection options API");
+    expect(bundle.userBanner).toContain("Nov 15, 2026");
     store.close();
   });
 

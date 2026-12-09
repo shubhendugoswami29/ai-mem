@@ -135,6 +135,17 @@ export function importClaudeMemDatabase(
         action: "read",
       }));
 
+      const createdAt =
+        typeof row.created_at === "string" && row.created_at.trim().length > 0
+          ? row.created_at
+          : typeof row.created_at_epoch === "number"
+          ? new Date(
+              row.created_at_epoch < 1_000_000_000_000
+                ? row.created_at_epoch * 1000
+                : row.created_at_epoch
+            ).toISOString()
+          : undefined;
+
       targetStore.createObservation({
         projectId,
         harness: "claude-code",
@@ -145,6 +156,7 @@ export function importClaudeMemDatabase(
         facts,
         concepts: [...concepts, "imported-claude-mem"],
         files: [...modifiedFiles, ...readFiles],
+        createdAt,
       });
 
       targetStore.db

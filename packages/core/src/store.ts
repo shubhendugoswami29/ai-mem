@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import {
   bufferToFloat32,
   computeLocalEmbedding,
@@ -36,6 +36,7 @@ export interface CreateObservationInput {
   facts?: string[];
   concepts?: string[];
   files?: ObservationFile[];
+  createdAt?: string;
 }
 
 export interface UpsertHandoffInput {
@@ -223,6 +224,55 @@ export class MemoryStore {
            git_remote = COALESCE(excluded.git_remote, projects.git_remote)`
       )
       .run(project.id, project.name, project.rootPath, project.gitRemote, now);
+
+    // Auto-link any legacy basename-only imported projects (e.g., from claude-mem: "pyxis" -> "zolve-innovations/pyxis")
+    if (project.gitRemote || isAbsolute(project.rootPath)) {
+      const repoBase = basename(project.rootPath).toLowerCase();
+      const nameBase = (project.name.split("/").pop() || "").toLowerCase();
+      const candidateNames = Array.from(new Set([repoBase, nameBase].filter(Boolean)));
+      if (candidateNames.length > 0) {
+        const aliases = this.db
+          .query(
+            `SELECT id, name FROM projects
+             WHERE id != ?1 AND git_remote IS NULL`
+          )
+          .all(project.id) as Array<{ id: string; name: string }>;
+
+        const matchingAliasIds = aliases
+          .filter((a) => {
+            const lower = a.name.toLowerCase();
+            return candidateNames.some((c) => lower === c || lower.startsWith(`${c}/`));
+          })
+          .map((a) => a.id);
+
+        if (matchingAliasIds.length > 0) {
+          const mergeTx = this.db.transaction(() => {
+            for (const aliasId of matchingAliasIds) {
+              this.db
+                .query("UPDATE observations SET project_id = ?1 WHERE project_id = ?2")
+                .run(project.id, aliasId);
+              this.db
+                .query("UPDATE raw_events SET project_id = ?1 WHERE project_id = ?2")
+                .run(project.id, aliasId);
+              this.db
+                .query("UPDATE sessions SET project_id = ?1 WHERE project_id = ?2")
+                .run(project.id, aliasId);
+              this.db
+                .query(
+                  `INSERT OR IGNORE INTO handoffs
+                     (project_id, git_branch, last_harness, last_session_id, goal, completed_json, blockers_json, decisions_json, touched_files_json, updated_at)
+                   SELECT ?1, git_branch, last_harness, last_session_id, goal, completed_json, blockers_json, decisions_json, touched_files_json, updated_at
+                   FROM handoffs WHERE project_id = ?2`
+                )
+                .run(project.id, aliasId);
+              this.db.query("DELETE FROM handoffs WHERE project_id = ?1").run(aliasId);
+              this.db.query("DELETE FROM projects WHERE id = ?1").run(aliasId);
+            }
+          });
+          mergeTx();
+        }
+      }
+    }
 
     const row = this.db
       .query("SELECT id, name, root_path, git_remote, created_at FROM projects WHERE id = ?1")
@@ -434,7 +484,9 @@ export class MemoryStore {
     );
     const files = input.files ?? [];
     const tokenCount = estimateTokens([title, narrative, ...facts, ...concepts].join("\n"));
-    const now = new Date().toISOString();
+    const now = input.createdAt && !Number.isNaN(Date.parse(input.createdAt))
+      ? new Date(input.createdAt).toISOString()
+      : new Date().toISOString();
 
     const insertTx = this.db.transaction(() => {
       const res = this.db
@@ -1072,33 +1124,84 @@ export class MemoryStore {
     const rendered = lines.join("\n");
     const estimatedTokens = estimateTokens(rendered);
 
-    // Build concise user-facing banner summarizing everything loaded at SessionStart
-    const headerParts = [
-      `🧠 ai-mem loaded`,
-      `${project.name} (${project.gitBranch})`,
-      `~${estimatedTokens} tokens`,
-      `${recentObservations.length} obs`,
-    ];
-    if (handoff) {
-      headerParts.push(`handoff: ${handoff.lastHarness} (${relativeTime(handoff.updatedAt)})`);
+    // Build rich claude-mem-style user-facing SessionStart banner grouped by Date & File
+    const typeIcon = (t: ObservationType): string => {
+      switch (t) {
+        case "decision":
+        case "refactor":
+          return "◆";
+        case "bugfix":
+          return "✓";
+        case "gotcha":
+          return "⚠";
+        case "convention":
+          return "★";
+        default:
+          return "○";
+      }
+    };
+    const shortHarness = (h: HarnessName): string =>
+      h === "claude-code" ? "claude" : h === "codex-cli" ? "codex" : "agy";
+
+    const fmtDate = (iso: string): string => {
+      const d = new Date(iso);
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    };
+    const fmtTime = (iso: string): string => {
+      const d = new Date(iso);
+      return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    };
+
+    const bannerLines: string[] = [];
+    bannerLines.push(
+      `🧠 ai-mem · ${project.name} (${project.gitBranch}) · ${recentObservations.length} observations loaded (~${estimatedTokens} tokens)`
+    );
+
+    if (recentObservations.length > 0) {
+      // Chronological display (oldest -> newest among recent window), grouped by date then file
+      const ordered = [...recentObservations].reverse();
+      let currentDate = "";
+      let currentFile = "";
+      for (const obs of ordered) {
+        const dateLabel = fmtDate(obs.createdAt);
+        if (dateLabel !== currentDate) {
+          bannerLines.push("");
+          bannerLines.push(dateLabel);
+          currentDate = dateLabel;
+          currentFile = "";
+        }
+        const primaryFile = obs.files[0] || "General";
+        if (primaryFile !== currentFile) {
+          bannerLines.push(primaryFile);
+          currentFile = primaryFile;
+        }
+        bannerLines.push(
+          `  #${obs.id}  ${fmtTime(obs.createdAt).padStart(8)}  ${typeIcon(obs.type)} [${shortHarness(obs.harness)}]  ${obs.title}`
+        );
+      }
     }
 
-    const bannerLines: string[] = [headerParts.join(" · ")];
-    if (handoff?.goal) {
-      bannerLines.push(`  Goal: ${handoff.goal}`);
-    }
-    if (handoff && handoff.blockers.length > 0) {
-      bannerLines.push(`  Blockers: ${handoff.blockers.join("; ")}`);
-    }
-    if (handoff && handoff.touchedFiles.length > 0) {
-      bannerLines.push(`  Touched: ${handoff.touchedFiles.slice(0, 5).join(", ")}`);
-    }
-    for (const obs of recentObservations.slice(0, 5)) {
+    if (handoff) {
+      bannerLines.push("");
       bannerLines.push(
-        `  • #${obs.id} [${obs.harness} · ${obs.type}] ${obs.title} (${relativeTime(obs.createdAt)})`
+        `Handoff (${handoff.lastHarness} · ${relativeTime(handoff.updatedAt)} · ${handoff.gitBranch}):`
       );
+      if (handoff.goal) bannerLines.push(`  Goal: ${handoff.goal}`);
+      if (handoff.completed.length > 0) {
+        bannerLines.push(`  Completed: ${handoff.completed.join("; ")}`);
+      }
+      if (handoff.blockers.length > 0) {
+        bannerLines.push(`  Blockers: ${handoff.blockers.join("; ")}`);
+      }
+      if (handoff.decisions.length > 0) {
+        bannerLines.push(`  Decisions: ${handoff.decisions.join("; ")}`);
+      }
     }
-    bannerLines.push(`  Viewer: ${viewerUrl} · MCP: mem_handoff, mem_search, mem_timeline, mem_get, mem_save`);
+
+    bannerLines.push("");
+    bannerLines.push(
+      `View Observations Live @ ${viewerUrl} · MCP: mem_handoff, mem_search, mem_timeline, mem_get, mem_save`
+    );
 
     return {
       project,
