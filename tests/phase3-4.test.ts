@@ -11,6 +11,11 @@ import {
 } from "@ai-mem/core";
 import { createDaemonFetchHandler, MemoryEngine } from "@ai-mem/daemon";
 import { importClaudeMemDatabase } from "../packages/cli/src/importer.ts";
+import {
+  checkInstalledPlugins,
+  wireClaudeGlobalConfig,
+  wireCodexGlobalConfig,
+} from "../packages/cli/src/install.ts";
 import { renderLaunchdPlist } from "../packages/cli/src/service.ts";
 
 const tempDirs: string[] = [];
@@ -156,5 +161,58 @@ describe("phase 4: claude-mem importer & launchd plist", () => {
     expect(xml).toContain("<string>daemon</string>");
     expect(xml).toContain("<string>run</string>");
     expect(xml).toContain("<key>RunAtLoad</key>");
+  });
+
+  test("wires Codex and Claude global configs idempotently without clobbering user entries", () => {
+    const fakeHome = makeTempDir("ai-mem-fakehome-");
+    const codexDir = join(fakeHome, ".codex");
+    const claudeDir = join(fakeHome, ".claude");
+    const { mkdirSync, readFileSync } = require("node:fs") as typeof import("node:fs");
+    mkdirSync(codexDir, { recursive: true });
+    mkdirSync(claudeDir, { recursive: true });
+
+    writeFileSync(
+      join(codexDir, "config.toml"),
+      'model = "gpt-6.1-terra"\n\n[mcp_servers.pycharm]\nurl = "http://127.0.0.1:64462/stream"\n',
+      "utf8"
+    );
+    writeFileSync(
+      join(claudeDir, "settings.json"),
+      JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "echo user-hook" }] }] } }),
+      "utf8"
+    );
+    writeFileSync(join(fakeHome, ".claude.json"), JSON.stringify({ mcpServers: { existing: { url: "x" } } }), "utf8");
+
+    wireCodexGlobalConfig("/usr/local/bin/ai-mem", fakeHome);
+    wireCodexGlobalConfig("/usr/local/bin/ai-mem", fakeHome); // idempotent second pass
+
+    const toml = readFileSync(join(codexDir, "config.toml"), "utf8");
+    expect(toml).toContain("[mcp_servers.pycharm]");
+    expect(toml.match(/\[mcp_servers\.ai-mem\]/g)?.length).toBe(1);
+
+    const codexHooks = JSON.parse(readFileSync(join(codexDir, "hooks.json"), "utf8")) as {
+      hooks: Record<string, unknown[]>;
+    };
+    expect(Object.keys(codexHooks.hooks)).toEqual([
+      "SessionStart",
+      "UserPromptSubmit",
+      "PostToolUse",
+      "Stop",
+    ]);
+    expect(codexHooks.hooks.Stop?.length).toBe(1);
+
+    wireClaudeGlobalConfig("/usr/local/bin/ai-mem", fakeHome);
+    const claudeSettings = JSON.parse(readFileSync(join(claudeDir, "settings.json"), "utf8")) as {
+      hooks: { Stop: Array<{ hooks: Array<{ command: string }> }> };
+    };
+    expect(claudeSettings.hooks.Stop.length).toBe(2); // preserved user-hook + added ai-mem
+
+    const checks = checkInstalledPlugins(fakeHome);
+    const codexCheck = checks.find((c) => c.harness === "codex-cli");
+    const claudeCheck = checks.find((c) => c.harness === "claude-code");
+    expect(codexCheck?.hasHooks).toBe(true);
+    expect(codexCheck?.hasMcp).toBe(true);
+    expect(claudeCheck?.hasHooks).toBe(true);
+    expect(claudeCheck?.hasMcp).toBe(true);
   });
 });

@@ -22,7 +22,6 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
@@ -37,16 +36,6 @@
           {
             "type": "command",
             "command": "ai-mem hook codex-cli Stop"
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "ai-mem hook codex-cli SessionEnd"
           }
         ]
       }

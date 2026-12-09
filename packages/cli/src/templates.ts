@@ -2,7 +2,7 @@ export interface PluginBundleFiles {
   [relativePath: string]: string;
 }
 
-const SHARED_RULES_MD = `# Shared Cross-Harness Memory (ai-mem)
+export const SHARED_RULES_MD = `# Shared Cross-Harness Memory (ai-mem)
 
 You are connected to **ai-mem**, a persistent memory store shared across **Claude Code**, **OpenAI Codex CLI**, and **Antigravity CLI**.
 
@@ -16,7 +16,7 @@ You are connected to **ai-mem**, a persistent memory store shared across **Claud
 4. Never store secrets, API keys, or credentials in \`mem_save\`.
 `;
 
-const SHARED_SKILL_MD = `---
+export const SHARED_SKILL_MD = `---
 name: ai-mem-workflow
 description: Use shared cross-harness memory (Claude Code, OpenAI Codex CLI, Antigravity CLI) via 3-layer progressive disclosure and live handoff cards.
 ---
@@ -216,6 +216,55 @@ export function buildClaudeCodePluginFiles(binaryCmd = "ai-mem"): PluginBundleFi
   };
 }
 
+export function buildCodexHooksObject(binaryCmd = "ai-mem"): {
+  hooks: Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>;
+} {
+  return {
+    hooks: {
+      SessionStart: [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: `${binaryCmd} hook codex-cli SessionStart`,
+            },
+          ],
+        },
+      ],
+      UserPromptSubmit: [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: `${binaryCmd} hook codex-cli UserPromptSubmit`,
+            },
+          ],
+        },
+      ],
+      PostToolUse: [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: `${binaryCmd} hook codex-cli PostToolUse`,
+            },
+          ],
+        },
+      ],
+      Stop: [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: `${binaryCmd} hook codex-cli Stop`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
 export function buildCodexCliPluginFiles(binaryCmd = "ai-mem"): PluginBundleFiles {
   return {
     ".codex-plugin/plugin.json":
@@ -231,66 +280,7 @@ export function buildCodexCliPluginFiles(binaryCmd = "ai-mem"): PluginBundleFile
         null,
         2
       ) + "\n",
-    "hooks/hooks.json":
-      JSON.stringify(
-        {
-          hooks: {
-            SessionStart: [
-              {
-                hooks: [
-                  {
-                    type: "command",
-                    command: `${binaryCmd} hook codex-cli SessionStart`,
-                  },
-                ],
-              },
-            ],
-            UserPromptSubmit: [
-              {
-                hooks: [
-                  {
-                    type: "command",
-                    command: `${binaryCmd} hook codex-cli UserPromptSubmit`,
-                  },
-                ],
-              },
-            ],
-            PostToolUse: [
-              {
-                matcher: "*",
-                hooks: [
-                  {
-                    type: "command",
-                    command: `${binaryCmd} hook codex-cli PostToolUse`,
-                  },
-                ],
-              },
-            ],
-            Stop: [
-              {
-                hooks: [
-                  {
-                    type: "command",
-                    command: `${binaryCmd} hook codex-cli Stop`,
-                  },
-                ],
-              },
-            ],
-            SessionEnd: [
-              {
-                hooks: [
-                  {
-                    type: "command",
-                    command: `${binaryCmd} hook codex-cli SessionEnd`,
-                  },
-                ],
-              },
-            ],
-          },
-        },
-        null,
-        2
-      ) + "\n",
+    "hooks/hooks.json": JSON.stringify(buildCodexHooksObject(binaryCmd), null, 2) + "\n",
     "mcp.json":
       JSON.stringify(
         {

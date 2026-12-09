@@ -46,12 +46,15 @@ export async function isDaemonHealthy(config: AiMemConfig): Promise<boolean> {
   return Boolean(res && res.ok);
 }
 
+let spoolSeq = 0;
+
 /**
  * Spool a canonical event to the file-based inbox if IPC is blocked (e.g., sandboxed hook).
  */
 export function spoolEventToInbox(config: AiMemConfig, event: CanonicalEvent): string {
   ensureDataDir(config);
-  const filename = `${Date.now()}-${randomUUID().slice(0, 8)}.json`;
+  const seq = String(++spoolSeq).padStart(6, "0");
+  const filename = `${Date.now()}-${seq}-${randomUUID().slice(0, 6)}.json`;
   const target = join(config.inboxDir, filename);
   writeFileSync(target, JSON.stringify(event), "utf8");
   return target;

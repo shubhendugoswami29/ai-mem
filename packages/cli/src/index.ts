@@ -16,6 +16,8 @@ import { createStreamableHttpMcpHandler, runStdioMcpServer } from "@ai-mem/mcp";
 import {
   buildInstallTarget,
   checkInstalledPlugins,
+  wireClaudeGlobalConfig,
+  wireCodexGlobalConfig,
   writePluginBundle,
 } from "./install.ts";
 import { importClaudeMemDatabase } from "./importer.ts";
@@ -221,6 +223,13 @@ async function cmdInstall(args: string[]): Promise<void> {
     const targetDir = outRoot ? resolve(outRoot, harness) : undefined;
     const target = buildInstallTarget(harness, binaryCmd, targetDir);
     const written = writePluginBundle(target.dir, target.files);
+    if (!outRoot) {
+      if (harness === "codex-cli") {
+        wireCodexGlobalConfig(binaryCmd);
+      } else if (harness === "claude-code") {
+        wireClaudeGlobalConfig(binaryCmd);
+      }
+    }
     console.log(`\nInstalled ${harness} plugin -> ${target.dir} (${written.length} files)`);
     for (const note of target.notes) {
       console.log(`  - ${note}`);
