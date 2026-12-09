@@ -1,0 +1,16 @@
+{
+  "name": "ai-mem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-harness persistent memory engine for Claude Code, OpenAI Codex CLI, and Antigravity CLI",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run packages/cli/src/index.ts",
+    "build": "bun build packages/cli/src/index.ts --compile --outfile dist/ai-mem",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
+}

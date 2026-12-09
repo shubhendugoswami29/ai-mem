@@ -1,0 +1,11 @@
+{
+  "name": "@ai-mem/adapters",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ai-mem/core": "workspace:*"
+  }
+}

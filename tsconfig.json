@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["bun-types"],
+    "baseUrl": ".",
+    "paths": {
+      "@ai-mem/core": ["./packages/core/src/index.ts"],
+      "@ai-mem/adapters": ["./packages/adapters/src/index.ts"],
+      "@ai-mem/daemon": ["./packages/daemon/src/index.ts"],
+      "@ai-mem/mcp": ["./packages/mcp/src/index.ts"],
+      "@ai-mem/viewer": ["./packages/viewer/src/index.ts"]
+    }
+  },
+  "include": ["packages/**/*.ts", "tests/**/*.ts"]
+}

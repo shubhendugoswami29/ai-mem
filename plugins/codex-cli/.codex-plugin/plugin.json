@@ -1,0 +1,7 @@
+{
+  "name": "ai-mem",
+  "version": "0.1.0",
+  "description": "Shared persistent memory and live handoff cards across OpenAI Codex CLI, Claude Code, and Antigravity CLI.",
+  "hooks": "./hooks/hooks.json",
+  "mcp": "./mcp.json"
+}

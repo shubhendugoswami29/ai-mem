@@ -1,0 +1,37 @@
+{
+  "ai-mem": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "ai-mem hook antigravity SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "ai-mem hook antigravity PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ai-mem hook antigravity PostToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "ai-mem hook antigravity Stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

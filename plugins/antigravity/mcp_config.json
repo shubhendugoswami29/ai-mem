@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ai-mem": {
+      "command": "ai-mem",
+      "args": [
+        "mcp"
+      ],
+      "env": {
+        "AI_MEM_HARNESS": "antigravity"
+      }
+    }
+  }
+}

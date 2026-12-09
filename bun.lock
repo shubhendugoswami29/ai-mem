@@ -1,0 +1,65 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "ai-mem",
+    },
+    "packages/adapters": {
+      "name": "@ai-mem/adapters",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ai-mem/core": "workspace:*",
+      },
+    },
+    "packages/cli": {
+      "name": "@ai-mem/cli",
+      "version": "0.1.0",
+      "bin": {
+        "ai-mem": "./src/index.ts",
+      },
+      "dependencies": {
+        "@ai-mem/adapters": "workspace:*",
+        "@ai-mem/core": "workspace:*",
+        "@ai-mem/daemon": "workspace:*",
+        "@ai-mem/mcp": "workspace:*",
+      },
+    },
+    "packages/core": {
+      "name": "@ai-mem/core",
+      "version": "0.1.0",
+    },
+    "packages/daemon": {
+      "name": "@ai-mem/daemon",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ai-mem/core": "workspace:*",
+        "@ai-mem/viewer": "workspace:*",
+      },
+    },
+    "packages/mcp": {
+      "name": "@ai-mem/mcp",
+      "version": "0.1.0",
+      "dependencies": {
+        "@ai-mem/core": "workspace:*",
+      },
+    },
+    "packages/viewer": {
+      "name": "@ai-mem/viewer",
+      "version": "0.1.0",
+    },
+  },
+  "packages": {
+    "@ai-mem/adapters": ["@ai-mem/adapters@workspace:packages/adapters"],
+
+    "@ai-mem/cli": ["@ai-mem/cli@workspace:packages/cli"],
+
+    "@ai-mem/core": ["@ai-mem/core@workspace:packages/core"],
+
+    "@ai-mem/daemon": ["@ai-mem/daemon@workspace:packages/daemon"],
+
+    "@ai-mem/mcp": ["@ai-mem/mcp@workspace:packages/mcp"],
+
+    "@ai-mem/viewer": ["@ai-mem/viewer@workspace:packages/viewer"],
+  }
+}

@@ -1,0 +1,309 @@
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  ensureDataDir,
+  resolveProjectInfo,
+  writeDefaultConfigIfMissing,
+  type AiMemConfig,
+  type CanonicalEvent,
+  type HarnessName,
+  type ObservationType,
+} from "@ai-mem/core";
+import { renderViewerHtml } from "@ai-mem/viewer";
+import { MemoryEngine } from "./engine.ts";
+
+export interface DaemonHandle {
+  engine: MemoryEngine;
+  httpServer?: ReturnType<typeof Bun.serve>;
+  unixServer?: ReturnType<typeof Bun.serve>;
+  stop: () => void;
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+export function createDaemonFetchHandler(
+  engine: MemoryEngine,
+  mcpPostHandler?: (req: Request) => Promise<Response>
+) {
+  return async (req: Request): Promise<Response> => {
+    const url = new URL(req.url, "http://localhost");
+    const path = url.pathname;
+
+    try {
+      if (req.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+          },
+        });
+      }
+
+      if (path === "/health") {
+        return json({ ok: true, pid: process.pid, stats: engine.store.getStats() });
+      }
+
+      if (path === "/" && req.method === "GET") {
+        return new Response(renderViewerHtml(), {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+
+      if (path === "/mcp" && mcpPostHandler) {
+        return await mcpPostHandler(req);
+      }
+
+      if (path === "/api/events" && req.method === "POST") {
+        const body = (await req.json()) as { event: CanonicalEvent; flushSync?: boolean };
+        const result = await engine.ingestEvent(body.event, { flushSync: body.flushSync });
+        return json(result);
+      }
+
+      if (path === "/api/context" && req.method === "GET") {
+        const cwd = url.searchParams.get("cwd") || process.cwd();
+        return json(engine.getContext(cwd));
+      }
+
+      if (path === "/api/search" && req.method === "GET") {
+        const cwd = url.searchParams.get("cwd");
+        const projectId =
+          url.searchParams.get("project") ||
+          (cwd ? resolveProjectInfo(cwd, false).id : undefined);
+
+        const rows = engine.store.searchObservations({
+          query: url.searchParams.get("q") || undefined,
+          projectId,
+          gitBranch: url.searchParams.get("branch") || undefined,
+          harness: (url.searchParams.get("harness") as HarnessName) || undefined,
+          type: (url.searchParams.get("type") as ObservationType) || undefined,
+          file: url.searchParams.get("file") || undefined,
+          since: url.searchParams.get("since") || undefined,
+          limit: url.searchParams.get("limit") ? Number(url.searchParams.get("limit")) : 20,
+        });
+        return json(rows);
+      }
+
+      if (path === "/api/timeline" && req.method === "GET") {
+        const anchor = Number(url.searchParams.get("anchor"));
+        if (!Number.isFinite(anchor)) return json({ error: "anchor must be numeric" }, 400);
+        const before = Number(url.searchParams.get("before") || 4);
+        const after = Number(url.searchParams.get("after") || 4);
+        const projectId = url.searchParams.get("project") || undefined;
+        return json(engine.store.getTimeline(anchor, before, after, projectId));
+      }
+
+      if (path === "/api/observations" && req.method === "GET") {
+        const idsParam = url.searchParams.get("ids") || "";
+        const ids = idsParam
+          .split(",")
+          .map((x) => Number(x.trim()))
+          .filter((x) => Number.isFinite(x) && x > 0);
+        return json(engine.store.getObservationsByIds(ids));
+      }
+
+      if (path === "/api/observations" && req.method === "POST") {
+        const body = (await req.json()) as {
+          cwd?: string;
+          projectId?: string;
+          gitBranch?: string;
+          harness?: HarnessName;
+          type?: ObservationType;
+          title: string;
+          narrative: string;
+          facts?: string[];
+          concepts?: string[];
+          files?: Array<{ filePath: string; action: "read" | "modified" | "created" | "deleted" }>;
+          updateHandoffDecision?: boolean;
+        };
+
+        const project = resolveProjectInfo(body.cwd || process.cwd(), false);
+        engine.store.upsertProject(project);
+        const projectId = body.projectId || project.id;
+        const gitBranch = body.gitBranch || project.gitBranch;
+        const harness = body.harness || "antigravity";
+
+        const created = engine.store.createObservation({
+          projectId,
+          harness,
+          gitBranch,
+          type: body.type || "note",
+          title: body.title,
+          narrative: body.narrative,
+          facts: body.facts,
+          concepts: body.concepts,
+          files: body.files,
+        });
+
+        if (body.type === "decision" || body.updateHandoffDecision) {
+          const existing = engine.store.getHandoff(projectId, gitBranch);
+          engine.store.upsertHandoff({
+            projectId,
+            gitBranch,
+            lastHarness: harness,
+            goal: existing?.goal || body.title,
+            completed: existing?.completed ?? [],
+            blockers: existing?.blockers ?? [],
+            decisions: [...(existing?.decisions ?? []), body.title],
+            touchedFiles: [
+              ...(existing?.touchedFiles ?? []),
+              ...(body.files?.map((f) => f.filePath) ?? []),
+            ],
+          });
+        }
+
+        return json(created, 201);
+      }
+
+      if (path.startsWith("/api/observations/") && req.method === "DELETE") {
+        const id = Number(path.slice("/api/observations/".length));
+        if (!Number.isFinite(id) || id <= 0) return json({ error: "Invalid observation ID" }, 400);
+        const deleted = engine.store.deleteObservation(id);
+        return json({ deleted, id }, deleted ? 200 : 404);
+      }
+
+      if (path === "/api/handoff" && req.method === "GET") {
+        const cwd = url.searchParams.get("cwd") || process.cwd();
+        const project = resolveProjectInfo(cwd, false);
+        const projectId = url.searchParams.get("project") || project.id;
+        const branch = url.searchParams.get("branch") || project.gitBranch;
+        return json(engine.store.getHandoff(projectId, branch) ?? engine.store.getHandoff(projectId));
+      }
+
+      if (path === "/api/handoffs" && req.method === "GET") {
+        const projectId = url.searchParams.get("project") || undefined;
+        return json(engine.store.listHandoffs(projectId));
+      }
+
+      if (path === "/api/projects" && req.method === "GET") {
+        return json(engine.store.listProjects());
+      }
+
+      if (path === "/api/stats" && req.method === "GET") {
+        return json(engine.store.getStats());
+      }
+
+      if (path === "/api/stream" && req.method === "GET") {
+        let unsubscribe: (() => void) | undefined;
+        let heartbeat: ReturnType<typeof setInterval> | undefined;
+
+        const stream = new ReadableStream({
+          start(controller) {
+            const encoder = new TextEncoder();
+            controller.enqueue(encoder.encode(": connected\n\n"));
+            unsubscribe = engine.subscribe((note) => {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(note)}\n\n`));
+            });
+            heartbeat = setInterval(() => {
+              try {
+                controller.enqueue(encoder.encode(": ping\n\n"));
+              } catch {
+                // stream closed
+              }
+            }, 15_000);
+          },
+          cancel() {
+            unsubscribe?.();
+            if (heartbeat) clearInterval(heartbeat);
+          },
+        });
+
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+          },
+        });
+      }
+
+      return json({ error: "Not found" }, 404);
+    } catch (err) {
+      return json(
+        { error: err instanceof Error ? err.message : String(err) },
+        500
+      );
+    }
+  };
+}
+
+export function startDaemon(
+  config: AiMemConfig,
+  options: { enableHttp?: boolean; enableUnix?: boolean; mcpPostHandler?: (req: Request) => Promise<Response> } = {}
+): DaemonHandle {
+  ensureDataDir(config);
+  writeDefaultConfigIfMissing(config);
+
+  const engine = new MemoryEngine(config);
+  const fetchHandler = createDaemonFetchHandler(engine, options.mcpPostHandler);
+
+  let unixServer: ReturnType<typeof Bun.serve> | undefined;
+  let httpServer: ReturnType<typeof Bun.serve> | undefined;
+
+  if (options.enableUnix !== false) {
+    if (existsSync(config.socketPath)) {
+      try {
+        unlinkSync(config.socketPath);
+      } catch {
+        // ignore stale socket removal error
+      }
+    }
+    unixServer = Bun.serve({
+      unix: config.socketPath,
+      fetch: fetchHandler,
+    });
+  }
+
+  if (options.enableHttp !== false) {
+    httpServer = Bun.serve({
+      hostname: config.httpHost,
+      port: config.httpPort,
+      fetch: fetchHandler,
+    });
+  }
+
+  writeFileSync(config.pidPath, String(process.pid), "utf8");
+
+  // Periodic inbox drain + raw event pruning
+  void engine.drainInbox();
+  const inboxTimer = setInterval(() => {
+    void engine.drainInbox();
+  }, 2500);
+
+  const pruneTimer = setInterval(() => {
+    engine.store.pruneOldRawEvents(config.observer.maxRawRetentionDays);
+  }, 3_600_000);
+
+  const stop = () => {
+    clearInterval(inboxTimer);
+    clearInterval(pruneTimer);
+    unixServer?.stop(true);
+    httpServer?.stop(true);
+    engine.close();
+    if (existsSync(config.socketPath)) {
+      try {
+        unlinkSync(config.socketPath);
+      } catch {
+        // ignore
+      }
+    }
+    if (existsSync(config.pidPath)) {
+      try {
+        unlinkSync(config.pidPath);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  return { engine, httpServer, unixServer, stop };
+}
