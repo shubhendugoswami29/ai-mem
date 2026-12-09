@@ -51,14 +51,15 @@ export function parseHookInput(
 export function formatHookOutput(
   harness: HarnessName,
   rawEventName: string,
-  injectedContext?: string
+  injectedContext?: string,
+  userBanner?: string
 ): Record<string, unknown> {
   switch (harness) {
     case "claude-code":
-      return formatClaudeHookOutput(rawEventName, injectedContext);
+      return formatClaudeHookOutput(rawEventName, injectedContext, userBanner);
     case "codex-cli":
-      return formatCodexHookOutput(rawEventName, injectedContext);
+      return formatCodexHookOutput(rawEventName, injectedContext, userBanner);
     case "antigravity":
-      return formatAntigravityHookOutput(rawEventName, injectedContext);
+      return formatAntigravityHookOutput(rawEventName, injectedContext, userBanner);
   }
 }

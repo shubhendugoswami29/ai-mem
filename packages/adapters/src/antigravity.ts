@@ -112,21 +112,21 @@ export function parseAntigravityHook(
  */
 export function formatAntigravityHookOutput(
   rawEventName: string,
-  injectedSystemMessage?: string
+  injectedSystemMessage?: string,
+  userBanner?: string
 ): Record<string, unknown> {
-  if (
-    injectedSystemMessage &&
-    injectedSystemMessage.trim().length > 0 &&
-    (rawEventName === "SessionStart" || rawEventName === "PreInvocation")
-  ) {
+  const hasContext = Boolean(injectedSystemMessage && injectedSystemMessage.trim().length > 0);
+  const hasBanner = Boolean(rawEventName === "SessionStart" && userBanner && userBanner.trim().length > 0);
+
+  if ((hasContext || hasBanner) && (rawEventName === "SessionStart" || rawEventName === "PreInvocation")) {
+    const step: { systemMessage: string; metadata?: Record<string, string> } = {
+      systemMessage: hasContext ? injectedSystemMessage! : "",
+    };
+    if (hasBanner) {
+      step.metadata = { user_markdown: userBanner! };
+    }
     return {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: injectedSystemMessage,
-          },
-        },
-      ],
+      injectSteps: [{ systemMessage: step }],
     };
   }
 

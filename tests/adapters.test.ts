@@ -17,8 +17,14 @@ describe("adapters: Claude Code", () => {
     expect(parsed.event?.canonicalTool).toBe("file.write");
     expect(parsed.event?.files).toEqual([{ path: "src/index.ts", action: "modified" }]);
 
-    const out = formatHookOutput("claude-code", "SessionStart", "<ai-mem-context>...</ai-mem-context>");
+    const out = formatHookOutput(
+      "claude-code",
+      "SessionStart",
+      "<ai-mem-context>...</ai-mem-context>",
+      "🧠 ai-mem loaded · repo (main)"
+    );
     expect(out).toEqual({
+      systemMessage: "🧠 ai-mem loaded · repo (main)",
       hookSpecificOutput: {
         hookEventName: "SessionStart",
         additionalContext: "<ai-mem-context>...</ai-mem-context>",
@@ -89,13 +95,21 @@ describe("adapters: Antigravity CLI", () => {
     expect(followUp.event).toBeNull();
   });
 
-  test("emits strict camelCase protojson injectSteps on SessionStart and decision on Stop", () => {
-    const startOut = formatHookOutput("antigravity", "SessionStart", "<ai-mem-context/>");
+  test("emits strict camelCase protojson injectSteps with user_markdown on SessionStart and decision on Stop", () => {
+    const startOut = formatHookOutput(
+      "antigravity",
+      "SessionStart",
+      "<ai-mem-context/>",
+      "🧠 ai-mem loaded · repo (main)"
+    );
     expect(startOut).toEqual({
       injectSteps: [
         {
           systemMessage: {
             systemMessage: "<ai-mem-context/>",
+            metadata: {
+              user_markdown: "🧠 ai-mem loaded · repo (main)",
+            },
           },
         },
       ],

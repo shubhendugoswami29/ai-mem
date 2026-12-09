@@ -54,7 +54,11 @@ export class MemoryEngine {
   getContext(cwd: string): ContextBundle {
     const project = resolveProjectInfo(cwd, this.config.handoff.includeGitStatus);
     this.store.upsertProject(project);
-    return this.store.buildContextBundle(project, this.config.handoff.recentObservationsLimit);
+    return this.store.buildContextBundle(
+      project,
+      this.config.handoff.recentObservationsLimit,
+      `http://${this.config.httpHost}:${this.config.httpPort}`
+    );
   }
 
   async ingestEvent(
@@ -75,7 +79,8 @@ export class MemoryEngine {
     if (event.eventType === "session.start") {
       const context = this.store.buildContextBundle(
         project,
-        this.config.handoff.recentObservationsLimit
+        this.config.handoff.recentObservationsLimit,
+        `http://${this.config.httpHost}:${this.config.httpPort}`
       );
       this.emit({
         kind: "session",

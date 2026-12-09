@@ -1012,7 +1012,7 @@ export class MemoryStore {
     };
   }
 
-  buildContextBundle(project: ProjectInfo, recentLimit = 8): ContextBundle {
+  buildContextBundle(project: ProjectInfo, recentLimit = 8, viewerUrl = "http://127.0.0.1:37888"): ContextBundle {
     const handoff =
       this.getHandoff(project.id, project.gitBranch) ?? this.getHandoff(project.id);
     const recentObservations = this.getRecentObservations(project.id, recentLimit);
@@ -1023,6 +1023,7 @@ export class MemoryStore {
         handoff: null,
         recentObservations: [],
         rendered: "",
+        userBanner: `🧠 ai-mem active · ${project.name} (${project.gitBranch}) · 0 observations yet · viewer ${viewerUrl}`,
         estimatedTokens: 0,
       };
     }
@@ -1069,12 +1070,43 @@ export class MemoryStore {
     lines.push("</ai-mem-context>");
 
     const rendered = lines.join("\n");
+    const estimatedTokens = estimateTokens(rendered);
+
+    // Build concise user-facing banner summarizing everything loaded at SessionStart
+    const headerParts = [
+      `🧠 ai-mem loaded`,
+      `${project.name} (${project.gitBranch})`,
+      `~${estimatedTokens} tokens`,
+      `${recentObservations.length} obs`,
+    ];
+    if (handoff) {
+      headerParts.push(`handoff: ${handoff.lastHarness} (${relativeTime(handoff.updatedAt)})`);
+    }
+
+    const bannerLines: string[] = [headerParts.join(" · ")];
+    if (handoff?.goal) {
+      bannerLines.push(`  Goal: ${handoff.goal}`);
+    }
+    if (handoff && handoff.blockers.length > 0) {
+      bannerLines.push(`  Blockers: ${handoff.blockers.join("; ")}`);
+    }
+    if (handoff && handoff.touchedFiles.length > 0) {
+      bannerLines.push(`  Touched: ${handoff.touchedFiles.slice(0, 5).join(", ")}`);
+    }
+    for (const obs of recentObservations.slice(0, 5)) {
+      bannerLines.push(
+        `  • #${obs.id} [${obs.harness} · ${obs.type}] ${obs.title} (${relativeTime(obs.createdAt)})`
+      );
+    }
+    bannerLines.push(`  Viewer: ${viewerUrl} · MCP: mem_handoff, mem_search, mem_timeline, mem_get, mem_save`);
+
     return {
       project,
       handoff,
       recentObservations,
       rendered,
-      estimatedTokens: estimateTokens(rendered),
+      userBanner: bannerLines.join("\n"),
+      estimatedTokens,
     };
   }
 }

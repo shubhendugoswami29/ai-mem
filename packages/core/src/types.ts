@@ -190,5 +190,6 @@ export interface ContextBundle {
   handoff: HandoffCard | null;
   recentObservations: ObservationIndexRow[];
   rendered: string;
+  userBanner: string;
   estimatedTokens: number;
 }
