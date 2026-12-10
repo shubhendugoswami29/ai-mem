@@ -2,7 +2,32 @@
   "name": "ai-mem",
   "version": "0.2.0",
   "private": true,
-  "description": "Cross-harness persistent memory engine for Claude Code, OpenAI Codex CLI, and Antigravity CLI",
+  "description": "Local-first, cross-harness persistent memory engine and live handoff protocol for Claude Code, OpenAI Codex CLI, Antigravity CLI, and Pi.",
+  "license": "Apache-2.0",
+  "author": "Shubhendu Goswami <shubhendugoswami29@gmail.com>",
+  "homepage": "https://aimem.tech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shubhendugoswami29/ai-mem.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shubhendugoswami29/ai-mem/issues"
+  },
+  "keywords": [
+    "ai-mem",
+    "ai-memory",
+    "persistent-memory",
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex-cli",
+    "antigravity",
+    "pi-coding-agent",
+    "sqlite",
+    "fts5",
+    "handoff",
+    "developer-tools"
+  ],
   "type": "module",
   "workspaces": [
     "packages/*"

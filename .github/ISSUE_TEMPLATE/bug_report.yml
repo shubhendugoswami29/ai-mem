@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a bug in ai-mem, a harness adapter, the daemon, or the live viewer
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: harness
+    attributes:
+      label: Affected Harness / Component
+      options:
+        - Claude Code
+        - OpenAI Codex CLI
+        - Antigravity CLI (agy)
+        - Pi (pi)
+        - Daemon / SQLite Store
+        - MCP Server
+        - Live Viewer
+        - Installer / Self-Updater
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ai-mem Version & OS
+      placeholder: "e.g., ai-mem v0.2.0 on macOS 15 arm64"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `...`
+        2. Switch to `...`
+        3. Observe error
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`ai-mem doctor` output (optional)"
+      description: Paste `ai-mem doctor` output (please remove any personal paths if sensitive).
+      render: text

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation & Website
+    url: https://aimem.tech
+    about: Read installation guides, harness protocol matrix, and architecture docs at aimem.tech.
