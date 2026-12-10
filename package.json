@@ -10,8 +10,6 @@
   "scripts": {
     "dev": "bun run packages/cli/src/index.ts",
     "build": "bun build packages/cli/src/index.ts --compile --outfile dist/ai-mem",
-    "docs": "bun website/serve.ts",
-    "docs:serve": "bun website/serve.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   }
