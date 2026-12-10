@@ -17,6 +17,21 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the full design.
 
 ## Quick Start
 
+### Option A: One-Line Installer (Recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/ai-mem/main/install.sh | sh
+```
+
+Install for specific harnesses only:
+```bash
+curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/ai-mem/main/install.sh | sh -s -- --codex --agy
+```
+
+> The installer downloads the prebuilt standalone binary (with SHA-256 verification) or builds from source automatically, wires Antigravity, Claude Code & Codex CLI, imports `~/.claude-mem/claude-mem.db` if present, starts the background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
+
+### Option B: Build from Source
+
 ```bash
 # 1. Build standalone native binary
 bun run build
@@ -27,7 +42,7 @@ rm -f ~/.local/bin/ai-mem && cp dist/ai-mem ~/.local/bin/ai-mem && codesign --fo
 # 3. Install native plugins for Antigravity, Claude Code, and Codex CLI
 ai-mem install --all --binary ~/.local/bin/ai-mem
 
-# 4. Start the local daemon + Web Viewer (optional — hooks also fall back to direct SQLite WAL!)
+# 4. Start the local daemon + Web Viewer (or `ai-mem service install` on macOS)
 ai-mem daemon start
 
 # 5. Verify installation
