@@ -1,11 +1,11 @@
 #!/bin/sh
 # ai-mem one-line installer (Claude Code, OpenAI Codex CLI, Antigravity CLI)
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/<owner>/ai-mem/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/<owner>/ai-mem/main/install.sh | sh -s -- --codex --agy
+#   curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy
 #
 # Environment overrides:
-#   AI_MEM_REPO        GitHub repo slug (default: YOUR_GITHUB_USER/ai-mem)
+#   AI_MEM_REPO        GitHub repo slug (default: shubhendugoswami29/ai-mem)
 #   AI_MEM_VERSION     Release tag or "latest" (default: latest)
 #   AI_MEM_INSTALL_DIR Target binary directory (default: $HOME/.local/bin)
 #   AI_MEM_NO_SERVICE  Set to 1 to skip launchd/daemon startup
@@ -13,7 +13,7 @@
 
 set -eu
 
-REPO="${AI_MEM_REPO:-YOUR_GITHUB_USER/ai-mem}"
+REPO="${AI_MEM_REPO:-shubhendugoswami29/ai-mem}"
 VERSION="${AI_MEM_VERSION:-latest}"
 INSTALL_DIR="${AI_MEM_INSTALL_DIR:-$HOME/.local/bin}"
 BIN_PATH="$INSTALL_DIR/ai-mem"

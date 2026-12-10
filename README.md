@@ -20,12 +20,12 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the full design.
 ### Option A: One-Line Installer (Recommended)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/ai-mem/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh
 ```
 
 Install for specific harnesses only:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/ai-mem/main/install.sh | sh -s -- --codex --agy
+curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy
 ```
 
 > The installer downloads the prebuilt standalone binary (with SHA-256 verification) or builds from source automatically, wires Antigravity, Claude Code & Codex CLI, imports `~/.claude-mem/claude-mem.db` if present, starts the background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
