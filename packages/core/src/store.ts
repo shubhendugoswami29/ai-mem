@@ -1043,6 +1043,23 @@ export class MemoryStore {
       .run(`transcript_offset:${transcriptPath}`, String(offset), now);
   }
 
+  hasSessionContextInjected(sessionId: string): boolean {
+    const row = this.db
+      .query("SELECT 1 FROM kv_meta WHERE key = ?1")
+      .get(`session_ctx:${sessionId}`);
+    return Boolean(row);
+  }
+
+  markSessionContextInjected(sessionId: string): void {
+    const now = new Date().toISOString();
+    this.db
+      .query(
+        `INSERT INTO kv_meta (key, value, updated_at) VALUES (?1, '1', ?2)
+         ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at`
+      )
+      .run(`session_ctx:${sessionId}`, now);
+  }
+
   getStats(): StoreStats {
     const count = (table: string, where = "") =>
       (this.db.query(`SELECT COUNT(*) AS c FROM ${table} ${where}`).get() as { c: number }).c;

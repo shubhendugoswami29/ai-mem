@@ -87,8 +87,8 @@ async function cmdHook(args: string[]): Promise<void> {
     const output = formatHookOutput(
       harness,
       rawEventName,
-      event.eventType === "session.start" ? context?.rendered : undefined,
-      event.eventType === "session.start" ? context?.userBanner : undefined
+      context?.rendered,
+      context?.userBanner
     );
     process.stdout.write(JSON.stringify(output) + "\n");
   } catch {

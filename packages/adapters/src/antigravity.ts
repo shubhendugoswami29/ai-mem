@@ -115,10 +115,11 @@ export function formatAntigravityHookOutput(
   injectedSystemMessage?: string,
   userBanner?: string
 ): Record<string, unknown> {
+  const isContextEvent = rawEventName === "SessionStart" || rawEventName === "PreInvocation";
   const hasContext = Boolean(injectedSystemMessage && injectedSystemMessage.trim().length > 0);
-  const hasBanner = Boolean(rawEventName === "SessionStart" && userBanner && userBanner.trim().length > 0);
+  const hasBanner = Boolean(isContextEvent && userBanner && userBanner.trim().length > 0);
 
-  if ((hasContext || hasBanner) && (rawEventName === "SessionStart" || rawEventName === "PreInvocation")) {
+  if ((hasContext || hasBanner) && isContextEvent) {
     const step: { systemMessage: string; metadata?: Record<string, string> } = {
       systemMessage: hasContext ? injectedSystemMessage! : "",
     };

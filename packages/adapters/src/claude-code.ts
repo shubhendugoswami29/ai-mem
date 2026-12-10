@@ -91,14 +91,11 @@ export function formatClaudeHookOutput(
   userBanner?: string
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (rawEventName === "SessionStart" && userBanner && userBanner.trim().length > 0) {
+  const isContextEvent = rawEventName === "SessionStart" || rawEventName === "UserPromptSubmit";
+  if (isContextEvent && userBanner && userBanner.trim().length > 0) {
     out.systemMessage = userBanner;
   }
-  if (
-    additionalContext &&
-    additionalContext.trim().length > 0 &&
-    (rawEventName === "SessionStart" || rawEventName === "UserPromptSubmit")
-  ) {
+  if (isContextEvent && additionalContext && additionalContext.trim().length > 0) {
     out.hookSpecificOutput = {
       hookEventName: rawEventName,
       additionalContext,

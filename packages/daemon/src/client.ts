@@ -77,7 +77,7 @@ export async function dispatchHookEvent(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event }),
     },
-    event.eventType === "session.start" ? 300 : 150
+    event.eventType === "session.start" || event.eventType === "turn.start" ? 2500 : 500
   );
 
   if (res && res.ok) {

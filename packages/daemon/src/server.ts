@@ -259,6 +259,7 @@ export function startDaemon(
     }
     unixServer = Bun.serve({
       unix: config.socketPath,
+      idleTimeout: 0,
       fetch: fetchHandler,
     });
   }
@@ -267,6 +268,7 @@ export function startDaemon(
     httpServer = Bun.serve({
       hostname: config.httpHost,
       port: config.httpPort,
+      idleTimeout: 0,
       fetch: fetchHandler,
     });
   }

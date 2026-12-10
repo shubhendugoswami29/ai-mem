@@ -65,7 +65,8 @@ export class MemoryEngine {
     event: CanonicalEvent,
     options: { flushSync?: boolean } = {}
   ): Promise<{ sessionId: string; projectId: string; context?: ContextBundle }> {
-    const project = resolveProjectInfo(event.cwd, this.config.handoff.includeGitStatus);
+    // Keep hot-path hooks fast (<30ms): avoid full working-tree `git status` scan here
+    const project = resolveProjectInfo(event.cwd, false);
     this.store.upsertProject(project);
 
     const session = this.store.upsertSession({
@@ -76,12 +77,15 @@ export class MemoryEngine {
       modelName: event.modelName,
     });
 
+    const viewerUrl = `http://${this.config.httpHost}:${this.config.httpPort}`;
+
     if (event.eventType === "session.start") {
       const context = this.store.buildContextBundle(
         project,
         this.config.handoff.recentObservationsLimit,
-        `http://${this.config.httpHost}:${this.config.httpPort}`
+        viewerUrl
       );
+      this.store.markSessionContextInjected(session.id);
       this.emit({
         kind: "session",
         timestamp: new Date().toISOString(),
@@ -108,6 +112,18 @@ export class MemoryEngine {
       harness: event.harness,
     });
 
+    // If a harness (e.g. Codex CLI) fires UserPromptSubmit (turn.start) without
+    // having fired SessionStart first, inject the context + banner once on Turn 1!
+    let context: ContextBundle | undefined;
+    if (event.eventType === "turn.start" && !this.store.hasSessionContextInjected(session.id)) {
+      context = this.store.buildContextBundle(
+        project,
+        this.config.handoff.recentObservationsLimit,
+        viewerUrl
+      );
+      this.store.markSessionContextInjected(session.id);
+    }
+
     const shouldFlush = event.eventType === "turn.stop" || event.eventType === "session.end";
     if (shouldFlush) {
       if (options.flushSync) {
@@ -117,7 +133,7 @@ export class MemoryEngine {
       }
     }
 
-    return { sessionId: session.id, projectId: project.id };
+    return { sessionId: session.id, projectId: project.id, context };
   }
 
   async flushSession(sessionId: string, endSession = false): Promise<ObservationRecord[]> {
