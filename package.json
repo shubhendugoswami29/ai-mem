@@ -1,6 +1,6 @@
 {
   "name": "ai-mem",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Cross-harness persistent memory engine for Claude Code, OpenAI Codex CLI, and Antigravity CLI",
   "type": "module",
