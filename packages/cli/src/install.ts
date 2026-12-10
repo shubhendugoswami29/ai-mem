@@ -7,6 +7,8 @@ import {
   buildClaudeCodePluginFiles,
   buildCodexCliPluginFiles,
   buildCodexHooksObject,
+  buildPiExtensionSource,
+  buildPiPluginFiles,
   SHARED_RULES_MD,
   SHARED_SKILL_MD,
   type PluginBundleFiles,
@@ -27,6 +29,8 @@ export function getDefaultPluginDir(harness: HarnessName, home = homedir()): str
       return join(home, ".claude", "plugins", "ai-mem");
     case "codex-cli":
       return join(home, ".codex", "plugins", "ai-mem");
+    case "pi":
+      return join(home, ".pi", "agent");
   }
 }
 
@@ -63,6 +67,16 @@ export function buildInstallTarget(
         notes: [
           "Wired ~/.codex/config.toml ([mcp_servers.ai-mem]), ~/.codex/hooks.json, ~/.codex/AGENTS.md, and ~/.codex/skills/ai-mem-workflow/.",
           "On next Codex launch, approve the one-time hook trust prompt for ai-mem hooks if shown.",
+        ],
+      };
+    case "pi":
+      return {
+        harness,
+        dir,
+        files: buildPiPluginFiles(binaryCmd),
+        notes: [
+          "Installed native Pi extension -> ~/.pi/agent/extensions/ai-mem.ts (lifecycle hooks + native mem_* tools + /handoff & /mem commands).",
+          "Wired ~/.pi/agent/AGENTS.md and ~/.pi/agent/skills/ai-mem-workflow/SKILL.md. Run /reload inside an open Pi session to activate.",
         ],
       };
   }
@@ -245,6 +259,45 @@ export function wireClaudeGlobalConfig(binaryCmd: string, home = homedir()): str
   return touched;
 }
 
+/**
+ * Wires Pi coding agent's global agent directory without clobbering existing AGENTS.md:
+ *  - ~/.pi/agent/extensions/ai-mem.ts         -> Native extension (hooks + mem_* tools + /handoff, /mem)
+ *  - ~/.pi/agent/AGENTS.md                    -> Shared progressive-disclosure rules (marked block)
+ *  - ~/.pi/agent/skills/ai-mem-workflow/SKILL.md
+ */
+export function wirePiGlobalConfig(binaryCmd: string, home = homedir()): string[] {
+  const piAgentDir = join(home, ".pi", "agent");
+  const touched: string[] = [];
+
+  // 1. Native TypeScript extension (auto-discovered by Pi)
+  const extPath = join(piAgentDir, "extensions", "ai-mem.ts");
+  mkdirSync(dirname(extPath), { recursive: true });
+  writeFileSync(extPath, buildPiExtensionSource(binaryCmd), "utf8");
+  touched.push(extPath);
+
+  // 2. Global AGENTS.md instructions (non-destructive marked block)
+  const agentsPath = join(piAgentDir, "AGENTS.md");
+  upsertMarkedMarkdown(agentsPath, SHARED_RULES_MD);
+  touched.push(agentsPath);
+
+  // 3. Global skill
+  const skillPath = join(piAgentDir, "skills", "ai-mem-workflow", "SKILL.md");
+  mkdirSync(dirname(skillPath), { recursive: true });
+  writeFileSync(skillPath, SHARED_SKILL_MD, "utf8");
+  touched.push(skillPath);
+
+  return touched;
+}
+
+function safeReadText(filePath: string): string {
+  if (!existsSync(filePath)) return "";
+  try {
+    return readFileSync(filePath, "utf8");
+  } catch {
+    return "";
+  }
+}
+
 export function checkInstalledPlugins(home = homedir()): Array<{
   harness: HarnessName;
   dir: string;
@@ -255,26 +308,25 @@ export function checkInstalledPlugins(home = homedir()): Array<{
   const agyDir = getDefaultPluginDir("antigravity", home);
   const claudeDir = getDefaultPluginDir("claude-code", home);
   const codexDir = getDefaultPluginDir("codex-cli", home);
+  const piDir = getDefaultPluginDir("pi", home);
 
   // Codex CLI reads ~/.codex/config.toml for MCP and ~/.codex/hooks.json for hooks
   const codexConfigPath = join(home, ".codex", "config.toml");
   const codexHooksPath = join(home, ".codex", "hooks.json");
-  const codexHasMcp =
-    existsSync(codexConfigPath) &&
-    /\[mcp_servers\.ai-mem\]/.test(readFileSync(codexConfigPath, "utf8"));
-  const codexHasHooks =
-    existsSync(codexHooksPath) &&
-    readFileSync(codexHooksPath, "utf8").includes("hook codex-cli");
+  const codexHasMcp = /\[mcp_servers\.ai-mem\]/.test(safeReadText(codexConfigPath));
+  const codexHasHooks = safeReadText(codexHooksPath).includes("hook codex-cli");
 
   // Claude Code reads ~/.claude/settings.json for hooks and ~/.claude.json for user MCP
   const claudeSettingsPath = join(home, ".claude", "settings.json");
   const claudeJsonPath = join(home, ".claude.json");
-  const claudeHasHooks =
-    existsSync(claudeSettingsPath) &&
-    readFileSync(claudeSettingsPath, "utf8").includes("hook claude-code");
-  const claudeHasMcp =
-    existsSync(claudeJsonPath) &&
-    readFileSync(claudeJsonPath, "utf8").includes('"ai-mem"');
+  const claudeHasHooks = safeReadText(claudeSettingsPath).includes("hook claude-code");
+  const claudeHasMcp = safeReadText(claudeJsonPath).includes('"ai-mem"');
+
+  // Pi auto-discovers ~/.pi/agent/extensions/ai-mem.ts (bundles hooks + native mem_* tools)
+  const piExtPath = join(piDir, "extensions", "ai-mem.ts");
+  const piExtText = safeReadText(piExtPath);
+  const piHasHooks = piExtText.includes("session_start") && piExtText.includes("tool_result");
+  const piHasTools = piExtText.includes("mem_handoff") && piExtText.includes("mem_search");
 
   return [
     {
@@ -297,6 +349,13 @@ export function checkInstalledPlugins(home = homedir()): Array<{
       installed: existsSync(codexDir) || codexHasHooks || codexHasMcp,
       hasHooks: codexHasHooks,
       hasMcp: codexHasMcp,
+    },
+    {
+      harness: "pi",
+      dir: piExtPath,
+      installed: existsSync(piExtPath),
+      hasHooks: piHasHooks,
+      hasMcp: piHasTools,
     },
   ];
 }

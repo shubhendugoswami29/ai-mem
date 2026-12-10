@@ -1,6 +1,6 @@
 # Shared Cross-Harness Memory (ai-mem)
 
-You are connected to **ai-mem**, a persistent memory store shared across **Claude Code**, **OpenAI Codex CLI**, and **Antigravity CLI**.
+You are connected to **ai-mem**, a persistent memory store shared across **Claude Code**, **OpenAI Codex CLI**, **Antigravity CLI**, and **Pi**.
 
 ## Progressive Disclosure Workflow
 1. At the start of a task (especially after switching harnesses or branches), review the injected `<ai-mem-context>` or call `mem_handoff` to see the latest working state, blockers, and decisions from any harness.

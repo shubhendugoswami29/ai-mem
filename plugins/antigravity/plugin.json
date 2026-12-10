@@ -1,7 +1,7 @@
 {
   "name": "ai-mem",
   "displayName": "AI Memory (Cross-Harness)",
-  "description": "Shared persistent memory and live handoff cards across Antigravity CLI, Claude Code, and OpenAI Codex CLI.",
+  "description": "Shared persistent memory and live handoff cards across Antigravity CLI, Claude Code, OpenAI Codex CLI, and Pi.",
   "version": "0.1.0",
   "suggestedPrompts": [
     "Check the latest handoff from my previous session and continue",

@@ -1,8 +1,8 @@
 #!/bin/sh
-# ai-mem one-line installer (Claude Code, OpenAI Codex CLI, Antigravity CLI)
+# ai-mem one-line installer (Claude Code, OpenAI Codex CLI, Antigravity CLI, Pi)
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy
+#   curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy --pi
 #
 # Environment overrides:
 #   AI_MEM_REPO        GitHub repo slug (default: shubhendugoswami29/ai-mem)
@@ -23,7 +23,7 @@ HARNESS_FLAGS=""
 
 for arg in "$@"; do
   case "$arg" in
-    --all|--claude|--codex|--agy)
+    --all|--claude|--codex|--agy|--pi)
       HARNESS_FLAGS="$HARNESS_FLAGS $arg"
       ;;
     --no-service)
@@ -41,10 +41,11 @@ Usage:
   curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- [options]
 
 Options:
-  --all          Install plugins for Antigravity, Claude Code, and Codex CLI (default)
+  --all          Install plugins for Antigravity, Claude Code, Codex CLI, and Pi (default)
   --agy          Install Antigravity CLI plugin only
   --claude       Install Claude Code plugin + global hooks/MCP only
   --codex        Install OpenAI Codex CLI plugin + global hooks/MCP only
+  --pi           Install Pi coding agent native extension + skill/rules only
   --no-service   Skip macOS launchd / background daemon startup
   --no-import    Skip migrating ~/.claude-mem/claude-mem.db if present
 EOF

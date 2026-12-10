@@ -1,6 +1,6 @@
 # `ai-mem` — Cross-Harness Persistent Memory
 
-A single, local-first persistent memory engine shared across **Claude Code**, **OpenAI Codex CLI**, and **Antigravity CLI (`agy`)**.
+A single, local-first persistent memory engine shared across **Claude Code**, **OpenAI Codex CLI**, **Antigravity CLI (`agy`)**, and **Pi (`pi`)**.
 
 Switch harnesses mid-project or mid-task without losing architectural decisions, bugfix context, or active working state.
 
@@ -8,7 +8,7 @@ Switch harnesses mid-project or mid-task without losing architectural decisions,
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the full design.
 
-- **One Core, Three Thin Adapters:** All three native plugins invoke a single `ai-mem` binary (`ai-mem hook` + `ai-mem mcp`).
+- **One Core, Four Thin Adapters:** Native plugins & extensions for Claude Code, Codex CLI, Antigravity, and Pi all invoke a single `ai-mem` binary (`ai-mem hook`, `ai-mem mcp`, `ai-mem tool`).
 - **Unified SQLite Store (`~/.ai-mem/memory.db`):** WAL mode + FTS5 BM25 search, zero external DB servers required.
 - **Live Handoff Cards:** Continuously updated per `(project, git_branch)` on every turn stop so the next harness immediately inherits your active goal, completed milestones, open blockers, decisions, and touched files.
 - **3-Layer Progressive Disclosure MCP Tools:** `mem_handoff`, `mem_search` → `mem_timeline` → `mem_get`, plus `mem_save`.
@@ -25,10 +25,10 @@ curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/inst
 
 Install for specific harnesses only:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy
+curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy --pi
 ```
 
-> The installer downloads the prebuilt standalone binary (with SHA-256 verification) or builds from source automatically, wires Antigravity, Claude Code & Codex CLI, imports `~/.claude-mem/claude-mem.db` if present, starts the background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
+> The installer downloads the prebuilt standalone binary (with SHA-256 verification) or builds from source automatically, wires Antigravity, Claude Code, Codex CLI & Pi, imports `~/.claude-mem/claude-mem.db` if present, starts the background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
 
 ### Option B: Build from Source
 
@@ -39,7 +39,7 @@ bun run build
 # 2. Install into PATH (remove old binary first on Apple Silicon to avoid AMFI code-signature cache kills)
 rm -f ~/.local/bin/ai-mem && cp dist/ai-mem ~/.local/bin/ai-mem && codesign --force -s - ~/.local/bin/ai-mem
 
-# 3. Install native plugins for Antigravity, Claude Code, and Codex CLI
+# 3. Install native plugins/extensions for Antigravity, Claude Code, Codex CLI, and Pi
 ai-mem install --all --binary ~/.local/bin/ai-mem
 
 # 4. Start the local daemon + Web Viewer (or `ai-mem service install` on macOS)
@@ -51,13 +51,16 @@ ai-mem doctor
 
 ## Commands
 
-- `ai-mem hook <claude-code|codex-cli|antigravity> [event]` — Lifecycle hook shim
+- `ai-mem hook <claude-code|codex-cli|antigravity|pi> [event]` — Lifecycle hook shim
 - `ai-mem mcp` — Shared stdio MCP server
+- `ai-mem tool <mem_handoff|mem_search|mem_timeline|mem_get|mem_save>` — Execute a memory tool via stdin JSON (used by Pi's native extension)
 - `ai-mem daemon <start|run|stop|status>` — Local daemon + SSE viewer (`http://127.0.0.1:37888`)
 - `ai-mem service <install|uninstall|status> [--binary <path>]` — macOS `launchd` auto-start agent
-- `ai-mem install [--all|--claude|--codex|--agy] [--binary <path>]` — Install native plugin bundles
+- `ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary <path>]` — Install native plugin bundles & Pi extension
+- `ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]` — Check for updates or self-update binary (SHA-256 verified + auto-refreshes plugins & daemon; set `AI_MEM_NO_UPDATE_CHECK=1` to mute update prompts)
 - `ai-mem import-claude-mem [--db <path>]` — Idempotently migrate `~/.claude-mem/claude-mem.db`
-- `ai-mem doctor` — Health check across database, daemon, and all 3 plugins
+- `ai-mem doctor` — Health check across database, daemon, version/updates, and all 4 harnesses
+- `ai-mem --version` — Print installed version and cached update notice
 - `ai-mem handoff` — Inspect the live handoff context for the current repo/branch
 - `ai-mem search <query>` — Hybrid vector + FTS5 search from your terminal
 - `ai-mem save --title "..." --narrative "..."` — Pin a memory from your terminal

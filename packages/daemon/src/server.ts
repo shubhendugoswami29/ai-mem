@@ -1,6 +1,9 @@
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import {
+  AI_MEM_VERSION,
   ensureDataDir,
+  readCachedUpdateStatus,
+  refreshUpdateCheck,
   resolveProjectInfo,
   writeDefaultConfigIfMissing,
   type AiMemConfig,
@@ -49,7 +52,13 @@ export function createDaemonFetchHandler(
       }
 
       if (path === "/health") {
-        return json({ ok: true, pid: process.pid, stats: engine.store.getStats() });
+        return json({
+          ok: true,
+          pid: process.pid,
+          version: AI_MEM_VERSION,
+          update: readCachedUpdateStatus(engine.config.homeDir),
+          stats: engine.store.getStats(),
+        });
       }
 
       if (path === "/" && req.method === "GET") {
@@ -188,7 +197,11 @@ export function createDaemonFetchHandler(
       }
 
       if (path === "/api/stats" && req.method === "GET") {
-        return json(engine.store.getStats());
+        return json({
+          ...engine.store.getStats(),
+          version: AI_MEM_VERSION,
+          update: readCachedUpdateStatus(engine.config.homeDir),
+        });
       }
 
       if (path === "/api/stream" && req.method === "GET") {
@@ -285,9 +298,16 @@ export function startDaemon(
     engine.store.pruneOldRawEvents(config.observer.maxRawRetentionDays);
   }, 3_600_000);
 
+  // Non-blocking background update check (respects 24h cache & AI_MEM_NO_UPDATE_CHECK=1)
+  void refreshUpdateCheck({ homeDir: config.homeDir });
+  const updateTimer = setInterval(() => {
+    void refreshUpdateCheck({ homeDir: config.homeDir });
+  }, 12 * 3_600_000);
+
   const stop = () => {
     clearInterval(inboxTimer);
     clearInterval(pruneTimer);
+    clearInterval(updateTimer);
     unixServer?.stop(true);
     httpServer?.stop(true);
     engine.close();

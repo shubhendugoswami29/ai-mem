@@ -1,7 +1,7 @@
 # `ai-mem` — Cross-Harness Persistent Memory Architecture
 
 > [!NOTE]
-> **Goal:** Give **Claude Code**, **OpenAI Codex CLI**, and **Antigravity CLI (`agy`)** a single shared, local-first persistent memory engine inspired by `claude-mem`, so switching harnesses mid-project—or mid-task—preserves decisions, context, and live working state seamlessly.
+> **Goal:** Give **Claude Code**, **OpenAI Codex CLI**, **Antigravity CLI (`agy`)**, and **Pi (`pi`)** a single shared, local-first persistent memory engine inspired by `claude-mem`, so switching harnesses mid-project—or mid-task—preserves decisions, context, and live working state seamlessly.
 
 ---
 
@@ -79,20 +79,20 @@ flowchart TB
 
 A critical insight for cross-harness design is that **all three harnesses support lifecycle hooks, MCP servers, rules, and skills—but with sharp contract differences** that must be isolated inside the adapter layer:
 
-| Capability | Claude Code | OpenAI Codex CLI | Antigravity CLI (`agy`) |
-| :--- | :--- | :--- | :--- |
-| **Plugin Manifest** | `.claude-plugin/plugin.json` | `.codex-plugin/plugin.json` | `plugin.json` (at plugin root) |
-| **Hooks Config** | `hooks/hooks.json` (`{"hooks": {...}}`) | `hooks/hooks.json` or `config.toml` (`{"hooks": {...}}`) | `hooks.json` at plugin root (named top-level keys) |
-| **MCP Config** | `.mcp.json` | `mcp.json` or `[mcp_servers]` in `config.toml` | `mcp_config.json` (Stdio or Streamable HTTP) |
-| **Always-On Rules** | `CLAUDE.md` / plugin rules | `AGENTS.md` | `rules/AGENTS.md` (inside plugin) |
-| **Skills** | `skills/<name>/SKILL.md` | `skills/<name>/` | `skills/<name>/SKILL.md` |
-| **JSON Casing** | `snake_case` | `snake_case` | **Strict `camelCase` (protojson)** |
-| **Session Startup Hook** | `SessionStart` | `SessionStart` | `SessionStart` (flat handler list) |
-| **Per-Turn User Prompt Hook** | `UserPromptSubmit` | `UserPromptSubmit` | `PreInvocation` (**must gate on `invocationNum == 0`**, reads `lastUserInput`) |
-| **Post-Tool Capture** | `PostToolUse` (includes tool output) | `PostToolUse` (includes `tool_response`) | `PostToolUse` (**no tool output in stdin**; includes `toolCall.id`, `args`, `stepIdx`, `transcriptPath`) |
-| **Turn / Loop End Hook** | `Stop`, `SessionEnd` | `Stop`, `SessionEnd` | `PostInvocation`, `Stop` (no separate `SessionEnd`; daemon uses idle flush) |
-| **Context Injection Output** | `{"hookSpecificOutput": {"hookEventName": "...", "additionalContext": "..."}}` | `{"hookSpecificOutput": {"hookEventName": "...", "additionalContext": "..."}}` | `{"injectSteps": [{"systemMessage": {"systemMessage": "..."}}]}` |
-| **Hook Execution Mode** | `command`, `http`, `prompt`, `mcp_tool` | `command` (trust-hashed) | `command` only (synchronous, fail-open on error) |
+| Capability | Claude Code | OpenAI Codex CLI | Antigravity CLI (`agy`) | Pi (`pi`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Plugin / Extension** | `.claude-plugin/plugin.json` | `.codex-plugin/plugin.json` | `plugin.json` (at plugin root) | `~/.pi/agent/extensions/ai-mem.ts` (TypeScript via `jiti`) |
+| **Hooks Config** | `hooks/hooks.json` (`{"hooks": {...}}`) | `hooks/hooks.json` or `config.toml` (`{"hooks": {...}}`) | `hooks.json` at plugin root (named top-level keys) | `pi.on(...)` in `extensions/ai-mem.ts` |
+| **Memory Tools** | `.mcp.json` (MCP stdio) | `mcp.json` / `config.toml` (MCP stdio) | `mcp_config.json` (MCP stdio/HTTP) | Native `pi.registerTool(...)` calling `ai-mem tool` (zero MCP bridge needed) |
+| **Always-On Rules** | `CLAUDE.md` / plugin rules | `AGENTS.md` | `rules/AGENTS.md` (inside plugin) | `~/.pi/agent/AGENTS.md` |
+| **Skills** | `skills/<name>/SKILL.md` | `skills/<name>/` | `skills/<name>/SKILL.md` | `~/.pi/agent/skills/<name>/SKILL.md` |
+| **JSON Casing** | `snake_case` | `snake_case` | **Strict `camelCase` (protojson)** | TypeScript objects -> JSON stdin (`snake_case`) |
+| **Session Startup Hook** | `SessionStart` | `SessionStart` | `SessionStart` (flat handler list) | `session_start` (`ctx.ui.notify` banner + context cache) |
+| **Per-Turn User Prompt Hook** | `UserPromptSubmit` | `UserPromptSubmit` | `PreInvocation` (**must gate on `invocationNum == 0`**, reads `lastUserInput`) | `before_agent_start` (appends cached context to `systemPrompt`) |
+| **Post-Tool Capture** | `PostToolUse` (includes tool output) | `PostToolUse` (includes `tool_response`) | `PostToolUse` (**no tool output in stdin**; includes `toolCall.id`, `args`, `stepIdx`, `transcriptPath`) | `tool_result` (includes `toolName`, `input`, `content`, `isError`) |
+| **Turn / Loop End Hook** | `Stop`, `SessionEnd` | `Stop`, `SessionEnd` | `PostInvocation`, `Stop` (no separate `SessionEnd`; daemon uses idle flush) | `agent_end`, `session_shutdown` |
+| **Context Injection Output** | `{"hookSpecificOutput": {"hookEventName": "...", "additionalContext": "..."}}` | `{"hookSpecificOutput": {"hookEventName": "...", "additionalContext": "..."}}` | `{"injectSteps": [{"systemMessage": {"systemMessage": "..."}}]}` | `return { systemPrompt: ... }` from `before_agent_start` |
+| **Hook Execution Mode** | `command`, `http`, `prompt`, `mcp_tool` | `command` (trust-hashed) | `command` only (synchronous, fail-open on error) | In-process TS extension spawning `ai-mem hook pi` (non-blocking) |
 
 > [!IMPORTANT]
 > **Two Antigravity-Specific Gotchas Solved by This Design:**
@@ -107,13 +107,13 @@ A critical insight for cross-harness design is that **all three harnesses suppor
 
 Each adapter translates raw hook payloads into 5 canonical events:
 
-| Canonical Event | Claude Code | Codex CLI | Antigravity CLI | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| `session.start` | `SessionStart` | `SessionStart` | `SessionStart` | Resolve `project_id` + `git_branch`; return **Layer 1 Context + Live Handoff Card**. |
-| `turn.start` | `UserPromptSubmit` | `UserPromptSubmit` | `PreInvocation` (`invocationNum == 0`) | Capture user intent; optionally inject targeted memory hints if prompt mentions past work. |
-| `tool.observed` | `PostToolUse` | `PostToolUse` | `PostToolUse` (+ async transcript read) | Record normalized file/shell/search action into ingestion queue. |
-| `turn.stop` | `Stop` | `Stop` | `Stop` (`!continuationActive`) | Flush buffered turn events to Observer; update **Live Handoff Card** for the branch. |
-| `session.end` | `SessionEnd` | `SessionEnd` | Daemon idle timeout (e.g., 15m) | Generate final cross-harness session summary & compact raw queue rows. |
+| Canonical Event | Claude Code | Codex CLI | Antigravity CLI | Pi (`pi`) | Purpose |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `session.start` | `SessionStart` | `SessionStart` | `SessionStart` | `session_start` | Resolve `project_id` + `git_branch`; return **Layer 1 Context + Live Handoff Card**. |
+| `turn.start` | `UserPromptSubmit` | `UserPromptSubmit` | `PreInvocation` (`invocationNum == 0`) | `before_agent_start` | Capture user intent; inject cached `<ai-mem-context>` into system prompt. |
+| `tool.observed` | `PostToolUse` | `PostToolUse` | `PostToolUse` (+ async transcript read) | `tool_result` | Record normalized file/shell/search action into ingestion queue. |
+| `turn.stop` | `Stop` | `Stop` | `Stop` (`!continuationActive`) | `agent_end` | Flush buffered turn events to Observer; update **Live Handoff Card** for the branch. |
+| `session.end` | `SessionEnd` | `SessionEnd` | Daemon idle timeout (e.g., 15m) | `session_shutdown` | Generate final cross-harness session summary & compact raw queue rows. |
 
 Raw tool names are normalized into canonical action verbs for unified filtering and deduplication:
 - `file.read`: `Read`, `read_file`, `view_file`, `view_file_outline`

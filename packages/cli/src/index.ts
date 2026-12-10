@@ -2,9 +2,12 @@
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  AI_MEM_VERSION,
   ensureDataDir,
+  formatUpdateBannerLine,
   loadConfig,
   MemoryStore,
+  refreshUpdateCheck,
   resolveProjectInfo,
   writeDefaultConfigIfMissing,
   type HarnessName,
@@ -12,12 +15,13 @@ import {
 } from "@ai-mem/core";
 import { formatHookOutput, parseHarnessName, parseHookInput } from "@ai-mem/adapters";
 import { dispatchHookEvent, isDaemonHealthy, startDaemon } from "@ai-mem/daemon";
-import { createStreamableHttpMcpHandler, runStdioMcpServer } from "@ai-mem/mcp";
+import { createStreamableHttpMcpHandler, executeMcpTool, runStdioMcpServer } from "@ai-mem/mcp";
 import {
   buildInstallTarget,
   checkInstalledPlugins,
   wireClaudeGlobalConfig,
   wireCodexGlobalConfig,
+  wirePiGlobalConfig,
   writePluginBundle,
 } from "./install.ts";
 import { importClaudeMemDatabase } from "./importer.ts";
@@ -26,6 +30,7 @@ import {
   installLaunchdService,
   uninstallLaunchdService,
 } from "./service.ts";
+import { performSelfUpdate } from "./updater.ts";
 
 async function readStdinText(): Promise<string> {
   if (process.stdin.isTTY) return "";
@@ -102,6 +107,41 @@ async function cmdMcp(): Promise<void> {
   ensureDataDir(config);
   writeDefaultConfigIfMissing(config);
   await runStdioMcpServer(config);
+}
+
+async function cmdTool(args: string[]): Promise<void> {
+  const toolName = args[0];
+  if (!toolName) {
+    console.error("Usage: ai-mem tool <mem_handoff|mem_search|mem_timeline|mem_get|mem_save>");
+    process.exit(1);
+  }
+  let toolArgs: Record<string, unknown> = {};
+  try {
+    const rawText = await readStdinText();
+    if (rawText) {
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === "object") {
+        toolArgs = parsed as Record<string, unknown>;
+      }
+    }
+  } catch {
+    toolArgs = {};
+  }
+
+  const config = loadConfig();
+  ensureDataDir(config);
+  writeDefaultConfigIfMissing(config);
+  const store = new MemoryStore(config.dbPath);
+  try {
+    const res = executeMcpTool(store, toolName, toolArgs);
+    const outputText = res.content.map((c) => c.text).join("\n");
+    process.stdout.write(outputText + "\n");
+    if (res.isError) {
+      process.exitCode = 1;
+    }
+  } finally {
+    store.close();
+  }
 }
 
 async function cmdDaemon(args: string[]): Promise<void> {
@@ -210,12 +250,16 @@ async function cmdInstall(args: string[]): Promise<void> {
   const outRoot = getFlag(args, "--out-dir");
   const installAll =
     hasFlag(args, "--all") ||
-    (!hasFlag(args, "--claude") && !hasFlag(args, "--codex") && !hasFlag(args, "--agy"));
+    (!hasFlag(args, "--claude") &&
+      !hasFlag(args, "--codex") &&
+      !hasFlag(args, "--agy") &&
+      !hasFlag(args, "--pi"));
 
   const harnesses: HarnessName[] = [];
   if (installAll || hasFlag(args, "--agy")) harnesses.push("antigravity");
   if (installAll || hasFlag(args, "--claude")) harnesses.push("claude-code");
   if (installAll || hasFlag(args, "--codex")) harnesses.push("codex-cli");
+  if (installAll || hasFlag(args, "--pi")) harnesses.push("pi");
 
   const config = loadConfig();
   writeDefaultConfigIfMissing(config);
@@ -223,12 +267,18 @@ async function cmdInstall(args: string[]): Promise<void> {
   for (const harness of harnesses) {
     const targetDir = outRoot ? resolve(outRoot, harness) : undefined;
     const target = buildInstallTarget(harness, binaryCmd, targetDir);
-    const written = writePluginBundle(target.dir, target.files);
-    if (!outRoot) {
-      if (harness === "codex-cli") {
-        wireCodexGlobalConfig(binaryCmd);
-      } else if (harness === "claude-code") {
-        wireClaudeGlobalConfig(binaryCmd);
+    let written: string[];
+    if (!outRoot && harness === "pi") {
+      // Non-destructively wires ~/.pi/agent/extensions/ai-mem.ts, AGENTS.md (marked block), and skill
+      written = wirePiGlobalConfig(binaryCmd);
+    } else {
+      written = writePluginBundle(target.dir, target.files);
+      if (!outRoot) {
+        if (harness === "codex-cli") {
+          wireCodexGlobalConfig(binaryCmd);
+        } else if (harness === "claude-code") {
+          wireClaudeGlobalConfig(binaryCmd);
+        }
       }
     }
     console.log(`\nInstalled ${harness} plugin -> ${target.dir} (${written.length} files)`);
@@ -246,9 +296,16 @@ async function cmdDoctor(): Promise<void> {
   const stats = store.getStats();
   store.close();
   const plugins = checkInstalledPlugins();
+  const updateStatus = await refreshUpdateCheck({ homeDir: config.homeDir, timeoutMs: 2500 });
+  const versionSummary = updateStatus.available && updateStatus.latestVersion
+    ? `v${AI_MEM_VERSION} (⬆ v${updateStatus.latestVersion} available — run \`ai-mem update\`)`
+    : updateStatus.latestVersion
+    ? `v${AI_MEM_VERSION} (up to date)`
+    : `v${AI_MEM_VERSION}`;
 
   console.log("ai-mem doctor");
   console.log("─────────────");
+  console.log(`Version:       ${versionSummary}`);
   console.log(`Home dir:      ${config.homeDir}`);
   console.log(`Database:      ${config.dbPath} (WAL + FTS5 OK)`);
   console.log(`Daemon:        ${daemonRunning ? `RUNNING (http://${config.httpHost}:${config.httpPort})` : "STOPPED (hooks fall back to direct SQLite WAL)"}`);
@@ -258,8 +315,9 @@ async function cmdDoctor(): Promise<void> {
   );
   console.log("\nInstalled Harness Plugins:");
   for (const p of plugins) {
+    const toolLabel = p.harness === "pi" ? "tools" : "mcp";
     const status = p.installed
-      ? `INSTALLED (hooks:${p.hasHooks ? "ok" : "missing"}, mcp:${p.hasMcp ? "ok" : "missing"})`
+      ? `INSTALLED (hooks:${p.hasHooks ? "ok" : "missing"}, ${toolLabel}:${p.hasMcp ? "ok" : "missing"})`
       : "NOT INSTALLED";
     console.log(`  - ${p.harness.padEnd(12)} ${status} -> ${p.dir}`);
   }
@@ -422,21 +480,38 @@ async function cmdService(args: string[]): Promise<void> {
   );
 }
 
+async function cmdUpdate(args: string[]): Promise<void> {
+  const config = loadConfig();
+  ensureDataDir(config);
+  const res = await performSelfUpdate(config, {
+    checkOnly: hasFlag(args, "--check"),
+    version: getFlag(args, "--version"),
+    force: hasFlag(args, "--force"),
+    yes: hasFlag(args, "--yes") || hasFlag(args, "-y"),
+    binaryPath: getFlag(args, "--binary"),
+    noRestart: hasFlag(args, "--no-restart"),
+  });
+  console.log(res.message);
+}
+
 function printHelp(): void {
-  console.log(`ai-mem — Shared Cross-Harness Persistent Memory (Claude Code, Codex CLI, Antigravity CLI)
+  console.log(`ai-mem v${AI_MEM_VERSION} — Shared Cross-Harness Persistent Memory (Claude Code, Codex CLI, Antigravity CLI, Pi)
 
 Commands:
-  ai-mem hook <claude-code|codex-cli|antigravity> [event]   Handle lifecycle hook stdin/stdout
-  ai-mem mcp                                                Start shared stdio MCP server
-  ai-mem daemon <start|run|stop|status>                     Manage local memory daemon + SSE viewer
-  ai-mem service <install|uninstall|status> [--binary]      Manage macOS launchd auto-start agent
-  ai-mem install [--all|--claude|--codex|--agy] [--binary]  Install native harness plugins
-  ai-mem import-claude-mem [--db <path>]                    Migrate ~/.claude-mem/claude-mem.db
-  ai-mem doctor                                             Inspect setup, DB, daemon, and plugins
-  ai-mem handoff [--cwd <dir>]                              Show live handoff context for repo
-  ai-mem search <query> [--harness <h>] [--all]             Hybrid vector + FTS5 search
-  ai-mem save --title "..." --narrative "..." [opts]        Pin a memory from the CLI
-  ai-mem delete <id>                                        Delete an observation by ID
+  ai-mem hook <claude-code|codex-cli|antigravity|pi> [event]  Handle lifecycle hook stdin/stdout
+  ai-mem mcp                                                  Start shared stdio MCP server
+  ai-mem tool <mem_handoff|mem_search|mem_timeline|mem_get|mem_save>  Execute a memory tool via stdin JSON
+  ai-mem daemon <start|run|stop|status>                       Manage local memory daemon + SSE viewer
+  ai-mem service <install|uninstall|status> [--binary]        Manage macOS launchd auto-start agent
+  ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary]  Install native harness plugins
+  ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]  Check for updates or self-update binary
+  ai-mem import-claude-mem [--db <path>]                      Migrate ~/.claude-mem/claude-mem.db
+  ai-mem doctor                                               Inspect setup, DB, daemon, version & plugins
+  ai-mem handoff [--cwd <dir>]                                Show live handoff context for repo
+  ai-mem search <query> [--harness <h>] [--all]               Hybrid vector + FTS5 search
+  ai-mem save --title "..." --narrative "..." [opts]          Pin a memory from the CLI
+  ai-mem delete <id>                                          Delete an observation by ID
+  ai-mem --version                                            Print installed ai-mem version
 `);
 }
 
@@ -449,6 +524,9 @@ async function main(): Promise<void> {
     case "mcp":
       await cmdMcp();
       break;
+    case "tool":
+      await cmdTool(rest);
+      break;
     case "daemon":
       await cmdDaemon(rest);
       break;
@@ -457,6 +535,9 @@ async function main(): Promise<void> {
       break;
     case "install":
       await cmdInstall(rest);
+      break;
+    case "update":
+      await cmdUpdate(rest);
       break;
     case "import-claude-mem":
       await cmdImportClaudeMem(rest);
@@ -476,6 +557,16 @@ async function main(): Promise<void> {
     case "delete":
       await cmdDelete(rest);
       break;
+    case "-v":
+    case "--version":
+    case "version": {
+      const config = loadConfig();
+      const status = await refreshUpdateCheck({ homeDir: config.homeDir, timeoutMs: 2000 });
+      console.log(`ai-mem v${AI_MEM_VERSION}`);
+      const notice = formatUpdateBannerLine(status);
+      if (notice) console.log(notice);
+      break;
+    }
     case "-h":
     case "--help":
     case undefined:

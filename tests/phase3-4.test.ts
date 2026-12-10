@@ -15,6 +15,7 @@ import {
   checkInstalledPlugins,
   wireClaudeGlobalConfig,
   wireCodexGlobalConfig,
+  wirePiGlobalConfig,
 } from "../packages/cli/src/install.ts";
 import { renderLaunchdPlist } from "../packages/cli/src/service.ts";
 
@@ -245,12 +246,30 @@ describe("phase 4: claude-mem importer & launchd plist", () => {
     };
     expect(claudeSettings.hooks.Stop.length).toBe(2); // preserved user-hook + added ai-mem
 
+    // Pi wiring preserves existing AGENTS.md content and installs native extension + skill
+    const piDir = join(fakeHome, ".pi", "agent");
+    mkdirSync(piDir, { recursive: true });
+    writeFileSync(join(piDir, "AGENTS.md"), "# User Pi Rules\nAlways keep diffs small.\n", "utf8");
+    wirePiGlobalConfig("/usr/local/bin/ai-mem", fakeHome);
+    wirePiGlobalConfig("/usr/local/bin/ai-mem", fakeHome); // idempotent second pass
+
+    const piAgents = readFileSync(join(piDir, "AGENTS.md"), "utf8");
+    expect(piAgents).toContain("# User Pi Rules");
+    expect(piAgents.match(/<!-- ai-mem:start -->/g)?.length).toBe(1);
+    const piExt = readFileSync(join(piDir, "extensions", "ai-mem.ts"), "utf8");
+    expect(piExt).toContain('"/usr/local/bin/ai-mem"');
+    expect(piExt).toContain("mem_handoff");
+
     const checks = checkInstalledPlugins(fakeHome);
     const codexCheck = checks.find((c) => c.harness === "codex-cli");
     const claudeCheck = checks.find((c) => c.harness === "claude-code");
+    const piCheck = checks.find((c) => c.harness === "pi");
     expect(codexCheck?.hasHooks).toBe(true);
     expect(codexCheck?.hasMcp).toBe(true);
     expect(claudeCheck?.hasHooks).toBe(true);
     expect(claudeCheck?.hasMcp).toBe(true);
+    expect(piCheck?.installed).toBe(true);
+    expect(piCheck?.hasHooks).toBe(true);
+    expect(piCheck?.hasMcp).toBe(true);
   });
 });

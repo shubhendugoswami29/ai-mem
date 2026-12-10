@@ -1,4 +1,4 @@
-export type HarnessName = "claude-code" | "codex-cli" | "antigravity";
+export type HarnessName = "claude-code" | "codex-cli" | "antigravity" | "pi";
 
 export type CanonicalEventType =
   | "session.start"

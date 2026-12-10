@@ -245,6 +245,57 @@ describe("e2e: 3-harness relay (Claude Code -> Antigravity CLI -> Codex CLI)", (
     ) as { observations: Array<{ narrative: string }> };
     expect(getPayload.observations[0]?.narrative).toContain("ALLOW_LEGACY_JWT=1");
 
+    // ------------------------------------------------------------------
+    // 5. Developer switches to Pi -> inherits Codex decision & adds Pi observation
+    // ------------------------------------------------------------------
+    const piStart = parseHookInput("pi", {
+      event: "session_start",
+      session_id: "pi-session-1",
+      cwd: repoDir,
+    });
+    const piStartResult = await engine.ingestEvent(piStart.event!);
+    const piStartOut = formatHookOutput(
+      "pi",
+      piStart.rawEventName,
+      piStartResult.context?.rendered,
+      piStartResult.context?.userBanner
+    ) as { additionalContext: string; userBanner: string };
+    expect(piStartOut.additionalContext).toContain("ALLOW_LEGACY_JWT");
+    expect(piStartOut.userBanner).toContain("ai-mem");
+
+    const piEdit = parseHookInput("pi", {
+      event: "tool_result",
+      session_id: "pi-session-1",
+      cwd: repoDir,
+      tool_name: "edit",
+      tool_call_id: "pi_edit_1",
+      tool_input: { path: join(repoDir, "src/auth/verify.ts") },
+      content: [{ type: "text", text: "Added JWKS cache metrics" }],
+    });
+    await engine.ingestEvent(piEdit.event!);
+
+    const piStop = parseHookInput("pi", {
+      event: "agent_end",
+      session_id: "pi-session-1",
+      cwd: repoDir,
+    });
+    await engine.ingestEvent(piStop.event!, { flushSync: true });
+
+    const piTimelineRes = handleJsonRpcRequest(engine.store, {
+      jsonrpc: "2.0",
+      id: 6,
+      method: "tools/call",
+      params: {
+        name: "mem_timeline",
+        arguments: { anchor: savedPayload.id, depth_before: 5, depth_after: 5 },
+      },
+    });
+    const piTimelinePayload = JSON.parse(
+      (piTimelineRes?.result as { content: Array<{ text: string }> }).content[0]!.text
+    ) as { timeline: Array<{ harness: string }> };
+    const allHarnesses = new Set(piTimelinePayload.timeline.map((t) => t.harness));
+    expect(allHarnesses.has("pi")).toBe(true);
+
     engine.close();
   });
 
@@ -347,7 +398,12 @@ describe("e2e: 3-harness relay (Claude Code -> Antigravity CLI -> Codex CLI)", (
     const homeDir = makeTempDir("ai-mem-cli-");
     const repoDir = makeTempDir("ai-mem-cli-repo-");
     const cliEntry = join(import.meta.dir, "..", "packages", "cli", "src", "index.ts");
-    const env = { ...process.env, AI_MEM_HOME: homeDir, AI_MEM_OBSERVER_PROVIDER: "heuristic" };
+    const env = {
+      ...process.env,
+      AI_MEM_HOME: homeDir,
+      AI_MEM_PORT: "1",
+      AI_MEM_OBSERVER_PROVIDER: "heuristic",
+    };
 
     // 1. Pipe Claude Code PostToolUse + Stop into CLI
     const runHook = (harness: string, event: string, payload: Record<string, unknown>) => {

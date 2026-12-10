@@ -16,6 +16,7 @@ export function renderViewerHtml(): string {
       --claude: #e07a5f;
       --codex: #10b981;
       --agy: #6366f1;
+      --pi: #f59e0b;
       --accent: #38bdf8;
     }
     * { box-sizing: border-box; }
@@ -43,6 +44,8 @@ export function renderViewerHtml(): string {
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--codex); box-shadow: 0 0 10px var(--codex); }
     .stats { display: flex; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
     .stat-pill { background: var(--panel); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; }
+    .stat-pill.update-pill { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); text-decoration: none; font-weight: 600; }
+    .stat-pill.update-pill:hover { background: rgba(245, 158, 11, 0.28); }
     main {
       max-width: 1240px;
       margin: 0 auto;
@@ -87,6 +90,7 @@ export function renderViewerHtml(): string {
     .badge.claude-code { background: rgba(224, 122, 95, 0.16); color: var(--claude); border: 1px solid rgba(224, 122, 95, 0.35); }
     .badge.codex-cli { background: rgba(16, 185, 129, 0.16); color: var(--codex); border: 1px solid rgba(16, 185, 129, 0.35); }
     .badge.antigravity { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.4); }
+    .badge.pi { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
     .badge.type { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.28); }
     .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     input, select {
@@ -195,6 +199,7 @@ export function renderViewerHtml(): string {
             <option value="antigravity">antigravity</option>
             <option value="claude-code">claude-code</option>
             <option value="codex-cli">codex-cli</option>
+            <option value="pi">pi</option>
           </select>
         </div>
         <textarea id="saveNarrative" placeholder="Context, rationale, and outcome..."></textarea>
@@ -203,12 +208,13 @@ export function renderViewerHtml(): string {
         </div>
       </div>
       <div class="toolbar">
-        <input id="searchInput" type="search" placeholder="Hybrid semantic + keyword search across Claude, Codex & Antigravity..." />
+        <input id="searchInput" type="search" placeholder="Hybrid semantic + keyword search across Claude, Codex, Antigravity & Pi..." />
         <select id="harnessFilter">
           <option value="">All harnesses</option>
           <option value="claude-code">claude-code</option>
           <option value="codex-cli">codex-cli</option>
           <option value="antigravity">antigravity</option>
+          <option value="pi">pi</option>
         </select>
         <select id="typeFilter">
           <option value="">All types</option>
@@ -232,13 +238,18 @@ export function renderViewerHtml(): string {
     async function loadStats() {
       const res = await fetch('/api/stats');
       const s = await res.json();
+      const updateBadge = (s.update && s.update.available && s.update.latestVersion)
+        ? '<a class="stat-pill update-pill" href="' + esc(s.update.releaseUrl || '#') + '" target="_blank" rel="noreferrer" title="Run: ai-mem update">⬆ Update v' + esc(s.update.latestVersion) + '</a>'
+        : '';
       document.getElementById('statsBar').innerHTML =
+        updateBadge +
         '<span class="stat-pill">Projects: ' + s.projects + '</span>' +
         '<span class="stat-pill">Observations: ' + s.observations + '</span>' +
         '<span class="stat-pill">Handoffs: ' + s.handoffs + '</span>' +
         '<span class="stat-pill">Claude: ' + (s.byHarness['claude-code'] || 0) + '</span>' +
         '<span class="stat-pill">Codex: ' + (s.byHarness['codex-cli'] || 0) + '</span>' +
-        '<span class="stat-pill">Antigravity: ' + (s.byHarness['antigravity'] || 0) + '</span>';
+        '<span class="stat-pill">Antigravity: ' + (s.byHarness['antigravity'] || 0) + '</span>' +
+        '<span class="stat-pill">Pi: ' + (s.byHarness['pi'] || 0) + '</span>';
     }
 
     async function loadHandoffs() {

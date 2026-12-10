@@ -14,18 +14,25 @@ import {
   parseCodexHook,
   type CodexHookStdin,
 } from "./codex-cli.ts";
+import {
+  formatPiHookOutput,
+  parsePiHook,
+  type PiHookStdin,
+} from "./pi.ts";
 
 export * from "./normalize.ts";
 export * from "./claude-code.ts";
 export * from "./codex-cli.ts";
 export * from "./antigravity.ts";
+export * from "./pi.ts";
 
 export function parseHarnessName(value: string): HarnessName {
   const lower = value.toLowerCase();
   if (lower === "claude" || lower === "claude-code" || lower === "cc") return "claude-code";
   if (lower === "codex" || lower === "codex-cli" || lower === "openai") return "codex-cli";
   if (lower === "agy" || lower === "antigravity" || lower === "antigravity-cli") return "antigravity";
-  throw new Error(`Unsupported harness: ${value}. Expected claude-code, codex-cli, or antigravity.`);
+  if (lower === "pi" || lower === "pi-coding-agent") return "pi";
+  throw new Error(`Unsupported harness: ${value}. Expected claude-code, codex-cli, antigravity, or pi.`);
 }
 
 export function parseHookInput(
@@ -45,6 +52,8 @@ export function parseHookInput(
       return parseCodexHook(obj as CodexHookStdin, eventHint);
     case "antigravity":
       return parseAntigravityHook(obj as AntigravityHookStdin, eventHint);
+    case "pi":
+      return parsePiHook(obj as PiHookStdin, eventHint);
   }
 }
 
@@ -61,5 +70,7 @@ export function formatHookOutput(
       return formatCodexHookOutput(rawEventName, injectedContext, userBanner);
     case "antigravity":
       return formatAntigravityHookOutput(rawEventName, injectedContext, userBanner);
+    case "pi":
+      return formatPiHookOutput(rawEventName, injectedContext, userBanner);
   }
 }

@@ -139,3 +139,63 @@ describe("adapters: Antigravity CLI", () => {
     expect(parsed.event?.stepIdx).toBe(7);
   });
 });
+
+describe("adapters: Pi coding agent", () => {
+  test("parses tool_result content blocks and formats session_start output", () => {
+    const parsed = parseHookInput("pi", {
+      event: "tool_result",
+      session_id: "pi-sess-1",
+      session_file: "/tmp/pi-session.jsonl",
+      cwd: "/repo",
+      model: "anthropic/claude-sonnet-4-5",
+      tool_name: "edit",
+      tool_call_id: "tc_7",
+      tool_input: { path: "/repo/src/server.ts" },
+      content: [{ type: "text", text: "Successfully replaced text in src/server.ts." }],
+      is_error: false,
+    });
+
+    expect(parsed.event?.harness).toBe("pi");
+    expect(parsed.event?.eventType).toBe("tool.observed");
+    expect(parsed.event?.canonicalTool).toBe("file.write");
+    expect(parsed.event?.files).toEqual([{ path: "src/server.ts", action: "modified" }]);
+    expect(parsed.event?.toolResult).toBe("Successfully replaced text in src/server.ts.");
+    expect(parsed.event?.transcriptPath).toBe("/tmp/pi-session.jsonl");
+
+    const startOut = formatHookOutput(
+      "pi",
+      "session_start",
+      "<ai-mem-context>...</ai-mem-context>",
+      "🧠 ai-mem · repo (main)"
+    );
+    expect(startOut).toEqual({
+      additionalContext: "<ai-mem-context>...</ai-mem-context>",
+      userBanner: "🧠 ai-mem · repo (main)",
+    });
+  });
+
+  test("ignores native mem_* tools and maps agent_end + session_shutdown", () => {
+    const ignored = parseHookInput("pi", {
+      event: "tool_result",
+      session_id: "pi-sess-1",
+      cwd: "/repo",
+      tool_name: "mem_search",
+      tool_input: { query: "auth" },
+    });
+    expect(ignored.event).toBeNull();
+
+    const stop = parseHookInput("pi", {
+      event: "agent_end",
+      session_id: "pi-sess-1",
+      cwd: "/repo",
+    });
+    expect(stop.event?.eventType).toBe("turn.stop");
+
+    const shutdown = parseHookInput("pi", {
+      event: "session_shutdown",
+      session_id: "pi-sess-1",
+      cwd: "/repo",
+    });
+    expect(shutdown.event?.eventType).toBe("session.end");
+  });
+});

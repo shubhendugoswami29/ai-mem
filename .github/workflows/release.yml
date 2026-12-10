@@ -10,26 +10,13 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.asset }}
+  test:
+    name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-14
-            target: bun-darwin-arm64
-            asset: ai-mem-darwin-arm64
-          - os: macos-13
-            target: bun-darwin-x64
-            asset: ai-mem-darwin-x64
-          - os: ubuntu-latest
-            target: bun-linux-x64
-            asset: ai-mem-linux-x64
-          - os: ubuntu-24.04-arm
-            target: bun-linux-arm64
-            asset: ai-mem-linux-arm64
-
+        os: [ubuntu-latest, macos-14]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,6 +30,35 @@ jobs:
         run: |
           bun install
           bun test
+
+  build:
+    name: Build ${{ matrix.asset }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: bun-darwin-arm64
+            asset: ai-mem-darwin-arm64
+          - target: bun-darwin-x64
+            asset: ai-mem-darwin-x64
+          - target: bun-linux-x64
+            asset: ai-mem-linux-x64
+          - target: bun-linux-arm64
+            asset: ai-mem-linux-arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
 
       - name: Compile standalone binary
         run: |

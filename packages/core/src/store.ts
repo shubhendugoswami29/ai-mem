@@ -9,6 +9,7 @@ import {
   float32ToBuffer,
 } from "./embeddings.ts";
 import { estimateTokens, redactObject, redactText } from "./redactor.ts";
+import { formatUpdateBannerLine, readCachedUpdateStatus } from "./updater.ts";
 import type {
   CanonicalEvent,
   ContextBundle,
@@ -195,8 +196,10 @@ function relativeTime(iso: string): string {
 
 export class MemoryStore {
   public readonly db: Database;
+  public readonly dbPath: string;
 
   constructor(dbPath: string) {
+    this.dbPath = dbPath;
     if (dbPath !== ":memory:") {
       mkdirSync(dirname(dbPath), { recursive: true });
     }
@@ -1086,13 +1089,19 @@ export class MemoryStore {
       this.getHandoff(project.id, project.gitBranch) ?? this.getHandoff(project.id);
     const recentObservations = this.getRecentObservations(project.id, recentLimit);
 
+    const updateNotice =
+      this.dbPath !== ":memory:"
+        ? formatUpdateBannerLine(readCachedUpdateStatus(dirname(this.dbPath)))
+        : null;
+
     if (!handoff && recentObservations.length === 0) {
+      const baseBanner = `🧠 ai-mem active · ${project.name} (${project.gitBranch}) · 0 observations yet · viewer ${viewerUrl}`;
       return {
         project,
         handoff: null,
         recentObservations: [],
         rendered: "",
-        userBanner: `🧠 ai-mem active · ${project.name} (${project.gitBranch}) · 0 observations yet · viewer ${viewerUrl}`,
+        userBanner: updateNotice ? `${baseBanner}\n${updateNotice}` : baseBanner,
         estimatedTokens: 0,
       };
     }
@@ -1158,7 +1167,7 @@ export class MemoryStore {
       }
     };
     const shortHarness = (h: HarnessName): string =>
-      h === "claude-code" ? "claude" : h === "codex-cli" ? "codex" : "agy";
+      h === "claude-code" ? "claude" : h === "codex-cli" ? "codex" : h === "pi" ? "pi" : "agy";
 
     const fmtDate = (iso: string): string => {
       const d = new Date(iso);
@@ -1219,6 +1228,9 @@ export class MemoryStore {
     bannerLines.push(
       `View Observations Live @ ${viewerUrl} · MCP: mem_handoff, mem_search, mem_timeline, mem_get, mem_save`
     );
+    if (updateNotice) {
+      bannerLines.push(updateNotice);
+    }
 
     return {
       project,

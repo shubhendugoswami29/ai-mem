@@ -48,6 +48,8 @@ export function normalizeToolName(rawToolName?: string): CanonicalToolVerb {
   if (
     lower === "grep" ||
     lower === "glob" ||
+    lower === "find" ||
+    lower === "ls" ||
     lower === "grep_search" ||
     lower === "find_by_name" ||
     lower === "list_dir" ||

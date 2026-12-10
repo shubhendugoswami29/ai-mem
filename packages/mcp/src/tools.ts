@@ -16,7 +16,7 @@ export const AI_MEM_TOOLS: McpToolDefinition[] = [
   {
     name: "mem_handoff",
     description:
-      "Layer 0 (Live Handoff): Retrieve the active working-state handoff card for the current project and git branch, showing what the previous harness (Claude Code, Codex CLI, or Antigravity) was just doing, completed milestones, open blockers, active decisions, and touched files.",
+      "Layer 0 (Live Handoff): Retrieve the active working-state handoff card for the current project and git branch, showing what the previous harness (Claude Code, Codex CLI, Antigravity, or Pi) was just doing, completed milestones, open blockers, active decisions, and touched files.",
     inputSchema: {
       type: "object",
       properties: {
@@ -29,7 +29,7 @@ export const AI_MEM_TOOLS: McpToolDefinition[] = [
   {
     name: "mem_search",
     description:
-      "Layer 1 (Compact Index): Search shared cross-harness memory (Claude Code, Codex CLI, Antigravity) and return lightweight index rows (~50-80 tokens each) with observation IDs. Always start here before calling mem_timeline or mem_get.",
+      "Layer 1 (Compact Index): Search shared cross-harness memory (Claude Code, Codex CLI, Antigravity, Pi) and return lightweight index rows (~50-80 tokens each) with observation IDs. Always start here before calling mem_timeline or mem_get.",
     inputSchema: {
       type: "object",
       properties: {
@@ -39,7 +39,7 @@ export const AI_MEM_TOOLS: McpToolDefinition[] = [
         branch: { type: "string", description: "Optional git branch filter/boost." },
         harness: {
           type: "string",
-          enum: ["claude-code", "codex-cli", "antigravity"],
+          enum: ["claude-code", "codex-cli", "antigravity", "pi"],
           description: "Optional filter by source harness.",
         },
         type: {
@@ -89,7 +89,7 @@ export const AI_MEM_TOOLS: McpToolDefinition[] = [
   {
     name: "mem_save",
     description:
-      "Explicit Write: Pin an important architectural decision, bugfix root cause, gotcha, convention, or handoff note into shared cross-harness memory so other CLIs (Claude Code, Codex CLI, Antigravity) immediately inherit it.",
+      "Explicit Write: Pin an important architectural decision, bugfix root cause, gotcha, convention, or handoff note into shared cross-harness memory so other CLIs (Claude Code, Codex CLI, Antigravity, Pi) immediately inherit it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -127,7 +127,7 @@ export const AI_MEM_TOOLS: McpToolDefinition[] = [
         cwd: { type: "string", description: "Workspace directory path." },
         harness: {
           type: "string",
-          enum: ["claude-code", "codex-cli", "antigravity"],
+          enum: ["claude-code", "codex-cli", "antigravity", "pi"],
           description: "Source harness tag (auto-detected from AI_MEM_HARNESS env var if omitted).",
         },
       },
@@ -141,6 +141,7 @@ function detectDefaultHarness(): HarnessName {
   const env = (process.env.AI_MEM_HARNESS || "").toLowerCase();
   if (env === "claude-code" || env === "claude") return "claude-code";
   if (env === "codex-cli" || env === "codex") return "codex-cli";
+  if (env === "pi" || env === "pi-coding-agent") return "pi";
   return "antigravity";
 }
 
