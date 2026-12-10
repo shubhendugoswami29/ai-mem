@@ -1,67 +1,171 @@
-# `ai-mem` — Cross-Harness Persistent Memory
+<div align="center">
 
-A single, local-first persistent memory engine shared across **Claude Code**, **OpenAI Codex CLI**, **Antigravity CLI (`agy`)**, and **Pi (`pi`)**.
+# `ai-mem`
 
-Switch harnesses mid-project or mid-task without losing architectural decisions, bugfix context, or active working state.
+**One memory. Every harness.**
 
-## Architecture
+Local-first persistent memory engine and live handoff protocol shared across **Claude Code**, **OpenAI Codex CLI**, **Antigravity CLI (`agy`)**, and **Pi (`pi`)**.
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the full design.
+[![Website](https://img.shields.io/badge/website-aimem.tech-d95d39?style=flat-square)](https://aimem.tech)
+[![Release](https://img.shields.io/github/v/release/shubhendugoswami29/ai-mem?style=flat-square&color=0e9f6e)](https://github.com/shubhendugoswami29/ai-mem/releases)
+[![Release Workflow](https://img.shields.io/github/actions/workflow/status/shubhendugoswami29/ai-mem/release.yml?style=flat-square&label=build)](https://github.com/shubhendugoswami29/ai-mem/actions/workflows/release.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-1d4ed8?style=flat-square)](./LICENSE)
 
-- **One Core, Four Thin Adapters:** Native plugins & extensions for Claude Code, Codex CLI, Antigravity, and Pi all invoke a single `ai-mem` binary (`ai-mem hook`, `ai-mem mcp`, `ai-mem tool`).
-- **Unified SQLite Store (`~/.ai-mem/memory.db`):** WAL mode + FTS5 BM25 search, zero external DB servers required.
-- **Live Handoff Cards:** Continuously updated per `(project, git_branch)` on every turn stop so the next harness immediately inherits your active goal, completed milestones, open blockers, decisions, and touched files.
-- **3-Layer Progressive Disclosure MCP Tools:** `mem_handoff`, `mem_search` → `mem_timeline` → `mem_get`, plus `mem_save`.
-- **Pluggable Observer:** Auto-uses Gemini Flash / OpenAI mini / Anthropic Haiku / Ollama when available, and includes a zero-LLM deterministic heuristic extractor that works offline out of the box.
-- **Local SSE Web Viewer:** Real-time timeline at `http://127.0.0.1:37888` when running `ai-mem daemon start`.
+[Website & Docs](https://aimem.tech) · [Quick Start](#quick-start) · [Architecture](./docs/ARCHITECTURE.md) · [CLI Reference](#cli-reference) · [Contributing](./CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Why `ai-mem`?
+
+Developers increasingly switch between AI coding CLIs mid-project—or mid-task—due to rate limits, model strengths, or editor workflows. Every time you switch, you lose architectural decisions, bugfix context, and active branch progress.
+
+**`ai-mem`** solves this with a single compiled local binary and a unified SQLite store (`~/.ai-mem/memory.db`) that sits underneath all four harnesses:
+
+- **One Core, Thin Native Adapters:** Zero duplicated business logic in harness plugins. Every harness invokes the same `ai-mem` binary (`ai-mem hook`, `ai-mem mcp`, `ai-mem tool`).
+- **Live Handoff Cards:** Continuously updated per `(project, git_branch)` on every turn stop so the next harness immediately inherits your active goal, completed milestones, open blockers, active decisions, and touched files (~350–450 tokens).
+- **3-Layer Progressive Disclosure:** Minimal 5-tool footprint (`mem_handoff`, `mem_search` → `mem_timeline` → `mem_get`, plus `mem_save`) prevents context-window bloat.
+- **Zero-Key Day-1 Mode:** Works completely offline out of the box using a deterministic heuristic observer and 256-dim local semantic vectors fused with SQLite `FTS5` via Reciprocal Rank Fusion (RRF)—and auto-upgrades to Gemini Flash, OpenAI mini, Anthropic Haiku, or local Ollama when configured.
+- **Privacy-First & Sandbox-Resilient:** Strips `<private>...</private>` blocks, redacts API keys/JWTs/PEMs/Bearer tokens, honors `.aimemignore`, and falls back cleanly from Unix Domain Socket → SQLite WAL → atomic inbox spool files.
+- **Editorial Live Viewer (`http://127.0.0.1:37888`):** Real-time SSE web dashboard grouped by repository with scroll-driven context card decks, live handoff inspection, hybrid search, and quick save.
+- **Self-Updating CLI:** Background release checks surface non-blocking update notices in SessionStart banners, `ai-mem doctor`, and the Live Viewer, with SHA-256 verified upgrades via `ai-mem update`.
+- **Drop-in `claude-mem` Migration:** Idempotently migrate `~/.claude-mem/claude-mem.db` with preserved timestamps and automatic git-repo linking.
+
+---
+
+## Supported Harnesses
+
+| Harness | Integration | Memory Tools | Context Injection |
+| :--- | :--- | :--- | :--- |
+| **Claude Code** | Native plugin + merged `~/.claude/settings.json` & `~/.claude.json` | Shared MCP (`ai-mem mcp`) | `SessionStart` `additionalContext` + `systemMessage` banner |
+| **OpenAI Codex CLI** | Native plugin + `~/.codex/config.toml` & `~/.codex/hooks.json` | Shared MCP (`ai-mem mcp`) | `SessionStart` / Turn-1 `UserPromptSubmit` fallback |
+| **Antigravity CLI (`agy`)** | Auto-discovered `~/.gemini/config/plugins/ai-mem/` | Shared MCP (`ai-mem mcp`) | Strict camelCase `injectSteps` + `user_markdown` + async transcript tailer |
+| **Pi (`pi`)** | Native TypeScript extension `~/.pi/agent/extensions/ai-mem.ts` | Native `pi.registerTool()` via `ai-mem tool` + `/handoff` & `/mem` | `session_start` `ctx.ui.notify` + prompt-cache-stable `before_agent_start` |
+
+Full protocol matrix and diagrams: **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** and **[aimem.tech](https://aimem.tech)**.
+
+---
 
 ## Quick Start
 
-### Option A: One-Line Installer (Recommended)
+### Option A: One-Line Installer (Recommended · macOS & Linux)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh
 ```
 
-Install for specific harnesses only:
+Target specific harnesses only:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy --pi
 ```
 
-> The installer downloads the prebuilt standalone binary (with SHA-256 verification) or builds from source automatically, wires Antigravity, Claude Code, Codex CLI & Pi, imports `~/.claude-mem/claude-mem.db` if present, starts the background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
+The installer downloads the prebuilt standalone binary (with SHA-256 checksum verification) or builds from source automatically, wires Antigravity, Claude Code, Codex CLI & Pi, imports `~/.claude-mem/claude-mem.db` if present, starts the local background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
 
 ### Option B: Build from Source
 
+Requires [Bun](https://bun.sh) v1.1+:
+
 ```bash
-# 1. Build standalone native binary
+git clone https://github.com/shubhendugoswami29/ai-mem.git
+cd ai-mem
+bun install
 bun run build
 
-# 2. Install into PATH (remove old binary first on Apple Silicon to avoid AMFI code-signature cache kills)
-rm -f ~/.local/bin/ai-mem && cp dist/ai-mem ~/.local/bin/ai-mem && codesign --force -s - ~/.local/bin/ai-mem
+# Install binary (removing the old binary first avoids Apple Silicon AMFI cache kills)
+mkdir -p ~/.local/bin
+rm -f ~/.local/bin/ai-mem && cp dist/ai-mem ~/.local/bin/ai-mem && chmod 755 ~/.local/bin/ai-mem
+codesign --force -s - ~/.local/bin/ai-mem   # macOS only
 
-# 3. Install native plugins/extensions for Antigravity, Claude Code, Codex CLI, and Pi
+# Wire all 4 harnesses and start the local daemon + Live Viewer
 ai-mem install --all --binary ~/.local/bin/ai-mem
-
-# 4. Start the local daemon + Web Viewer (or `ai-mem service install` on macOS)
 ai-mem daemon start
-
-# 5. Verify installation
 ai-mem doctor
 ```
 
-## Commands
+---
 
-- `ai-mem hook <claude-code|codex-cli|antigravity|pi> [event]` — Lifecycle hook shim
-- `ai-mem mcp` — Shared stdio MCP server
-- `ai-mem tool <mem_handoff|mem_search|mem_timeline|mem_get|mem_save>` — Execute a memory tool via stdin JSON (used by Pi's native extension)
-- `ai-mem daemon <start|run|stop|status>` — Local daemon + SSE viewer (`http://127.0.0.1:37888`)
-- `ai-mem service <install|uninstall|status> [--binary <path>]` — macOS `launchd` auto-start agent
-- `ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary <path>]` — Install native plugin bundles & Pi extension
-- `ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]` — Check for updates or self-update binary (SHA-256 verified + auto-refreshes plugins & daemon; set `AI_MEM_NO_UPDATE_CHECK=1` to mute update prompts)
-- `ai-mem import-claude-mem [--db <path>]` — Idempotently migrate `~/.claude-mem/claude-mem.db`
-- `ai-mem doctor` — Health check across database, daemon, version/updates, and all 4 harnesses
-- `ai-mem --version` — Print installed version and cached update notice
-- `ai-mem handoff` — Inspect the live handoff context for the current repo/branch
-- `ai-mem search <query>` — Hybrid vector + FTS5 search from your terminal
-- `ai-mem save --title "..." --narrative "..."` — Pin a memory from your terminal
-- `ai-mem delete <id>` — Delete an observation by ID
+## Live Viewer
+
+When `ai-memd` is running, open **[http://127.0.0.1:37888](http://127.0.0.1:37888)** to browse your repositories and scroll through each repository's context card deck in real time over Server-Sent Events (SSE):
+
+- **Home Directory:** Clean repository cards showing active branches, participating harnesses, latest goal preview, and chat/handoff counts.
+- **Repository Context Deck:** Click any repository to scroll through its stacked context cards — flagship dark Live Handoff Card at the front, followed by harness-accented observation cards that expand inline to show full narratives and atomic facts.
+- **Hybrid Search & Quick Save:** Filter by keyword, harness, or observation type, toggle `Deck | Grid` layouts, or pin a durable memory directly from the browser.
+
+---
+
+## CLI Reference
+
+| Command | Description |
+| :--- | :--- |
+| `ai-mem install [--all\|--claude\|--codex\|--agy\|--pi] [--binary <path>]` | Install native plugins/extensions and wire global configs idempotently |
+| `ai-mem daemon <start\|run\|stop\|status>` | Manage local IPC daemon (`~/.ai-mem/ai-memd.sock`), Streamable HTTP `/mcp`, and SSE viewer (`127.0.0.1:37888`) |
+| `ai-mem service <install\|uninstall\|status> [--binary <path>]` | Install or remove the macOS `launchd` auto-start agent (`com.ai-mem.daemon`) |
+| `ai-mem doctor` | Check SQLite WAL/FTS5 health, daemon status, version/updates, and all 4 harness integrations |
+| `ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]` | Check GitHub Releases or self-update with SHA-256 verification, plugin refresh, and daemon restart |
+| `ai-mem import-claude-mem [--db <path>]` | Idempotently migrate observations and timestamps from `~/.claude-mem/claude-mem.db` |
+| `ai-mem handoff [--cwd <dir>]` | Print the active Live Handoff Card and rendered `<ai-mem-context>` for the current repo/branch |
+| `ai-mem search <query> [--harness <h>] [--all] [--limit N]` | Run hybrid FTS5 + semantic vector RRF search from your terminal |
+| `ai-mem save --title "..." --narrative "..." [opts]` | Pin an architectural decision, bugfix, gotcha, or handoff note from the CLI |
+| `ai-mem delete <id>` | Delete an observation from SQLite, FTS5, and vector embeddings |
+| `ai-mem hook <claude-code\|codex-cli\|antigravity\|pi> [event]` | Protocol-translating lifecycle hook shim (stdin/stdout JSON) |
+| `ai-mem mcp` | Start the shared JSON-RPC 2.0 stdio MCP server |
+| `ai-mem tool <mem_handoff\|mem_search\|mem_timeline\|mem_get\|mem_save>` | Execute any progressive-disclosure memory tool via stdin JSON (used by Pi's native tools) |
+| `ai-mem --version` | Print installed binary version and surface any cached update notice |
+
+---
+
+## Configuration & Privacy
+
+Configuration lives at `~/.ai-mem/config.json` (auto-created on first run):
+
+```json
+{
+  "httpPort": 37888,
+  "observer": {
+    "provider": "auto",
+    "ollamaUrl": "http://127.0.0.1:11434",
+    "batchWindowMs": 1500,
+    "maxRawRetentionDays": 7
+  },
+  "embeddings": {
+    "provider": "local-hash"
+  },
+  "handoff": {
+    "maxTokens": 450,
+    "recentObservationsLimit": 8
+  }
+}
+```
+
+### Environment Variables
+
+| Variable | Purpose |
+| :--- | :--- |
+| `AI_MEM_HOME` | Override data directory (default `~/.ai-mem`) |
+| `AI_MEM_PORT` | Override local daemon/viewer HTTP port (default `37888`) |
+| `AI_MEM_OBSERVER_PROVIDER` | `auto` \| `gemini` \| `openai` \| `anthropic` \| `ollama` \| `heuristic` |
+| `AI_MEM_EMBEDDINGS_PROVIDER` | `local-hash` \| `ollama` \| `openai` \| `gemini` \| `none` |
+| `AI_MEM_NO_UPDATE_CHECK` | Set to `1` to disable background update checks and banners |
+
+### Privacy Controls
+- Wrap sensitive text in `<private>...</private>` to strip it before persistence or LLM compression.
+- Add repo-specific exclusion patterns to `.aimemignore` (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `credentials*`, and `secrets.*` are ignored by default).
+- All data stays 100% local in `~/.ai-mem/memory.db` unless you explicitly configure a cloud LLM observer/embedding key.
+
+---
+
+## Contributing & Community
+
+Contributions, bug reports, and new harness adapters are welcome!
+
+- Read **[CONTRIBUTING.md](./CONTRIBUTING.md)** for local setup, package layout, and PR guidelines.
+- Review our **[Code of Conduct](./CODE_OF_CONDUCT.md)** and **[Security Policy](./SECURITY.md)**.
+- See **[CHANGELOG.md](./CHANGELOG.md)** for release history.
+- Explore the interactive documentation and architecture walkthrough at **[https://aimem.tech](https://aimem.tech)**.
+
+## License
+
+Licensed under the [Apache License 2.0](./LICENSE).

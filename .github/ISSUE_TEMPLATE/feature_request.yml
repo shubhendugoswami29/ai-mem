@@ -1,0 +1,18 @@
+name: Feature Request / New Harness
+description: Suggest an improvement or request support for another AI coding harness
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or harness would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, CLI flags, or harness extension hooks you'd like to see.
+    validations:
+      required: true
