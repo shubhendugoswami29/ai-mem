@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ai-mem — Shared Cross-Harness Persistent Memory for Claude Code, Codex CLI &amp; Antigravity</title>
+  <meta
+    name="description"
+    content="One local-first persistent memory engine and live handoff protocol shared across Claude Code, OpenAI Codex CLI, and Antigravity CLI."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Top Architectural Navigation Bar -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="dot-claude"></span>
+          <span class="dot-codex"></span>
+          <span class="dot-agy"></span>
+        </span>
+        <span class="brand-name">ai-mem</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#install" data-nav="install">Installation</a>
+        <a href="#architecture" data-nav="architecture">Architecture</a>
+        <a href="#harnesses" data-nav="harnesses">Harnesses</a>
+        <a href="#mcp" data-nav="mcp">MCP Tools</a>
+        <a href="#storage" data-nav="storage">Storage &amp; Privacy</a>
+        <a href="#cli" data-nav="cli">CLI Reference</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="btn-ghost" href="http://127.0.0.1:37888" target="_blank" rel="noreferrer">
+          Live Viewer <span aria-hidden="true">↗</span>
+        </a>
+        <a class="btn-ink" href="#install">Get Started</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO SECTION -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <div class="eyebrow">
+            <span class="pill-spec">LOCAL-FIRST MEMORY ENGINE</span>
+            <span class="eyebrow-sep">/</span>
+            <span class="eyebrow-meta">ZERO EXTERNAL DB · SQLITE WAL + FTS5 + VECTOR RRF</span>
+          </div>
+
+          <h1 class="hero-title">
+            One memory.<br />
+            <em>Three harnesses.</em>
+          </h1>
+
+          <p class="hero-lead">
+            Switch mid-task between <strong>Claude Code</strong>, <strong>OpenAI Codex CLI</strong>,
+            and <strong>Antigravity CLI (<code>agy</code>)</strong> without losing architectural
+            decisions, bugfix rationale, or active branch state. Inspired by <code>claude-mem</code>,
+            engineered from the ground up as one compiled local core with three thin native adapters.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn-ink btn-lg" href="#install">Install in 60 seconds</a>
+            <a class="btn-outline btn-lg" href="#architecture">Explore Architecture</a>
+          </div>
+
+          <dl class="hero-metrics">
+            <div>
+              <dt>Hot-Path Hook</dt>
+              <dd>&lt; 30ms</dd>
+            </div>
+            <div>
+              <dt>Runtime Deps</dt>
+              <dd>0 npm pkgs</dd>
+            </div>
+            <div>
+              <dt>Search Engine</dt>
+              <dd>FTS5 + RRF</dd>
+            </div>
+            <div>
+              <dt>MCP Footprint</dt>
+              <dd>5 tools</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- INTERACTIVE 3-HARNESS RELAY SIMULATOR -->
+        <aside class="relay-card reveal reveal-delay-1" aria-label="Interactive cross-harness handoff simulator">
+          <div class="relay-chrome">
+            <div class="relay-tabs" role="tablist" aria-label="Select harness step">
+              <button class="relay-tab active" role="tab" aria-selected="true" data-relay="0">
+                <span class="sig sig-claude"></span> 01 · Claude Code
+              </button>
+              <button class="relay-tab" role="tab" aria-selected="false" data-relay="1">
+                <span class="sig sig-agy"></span> 02 · Antigravity
+              </button>
+              <button class="relay-tab" role="tab" aria-selected="false" data-relay="2">
+                <span class="sig sig-codex"></span> 03 · Codex CLI
+              </button>
+            </div>
+            <button class="relay-play" id="relayPlayBtn" type="button" title="Auto-play relay">
+              ▶ Play Relay
+            </button>
+          </div>
+
+          <div class="relay-body">
+            <div class="relay-meta-row">
+              <span class="relay-repo">repo: <code>acme/api</code></span>
+              <span class="relay-branch">branch: <code>feat/rs256</code></span>
+              <span class="relay-event-badge" id="relayEventBadge">PostToolUse + Stop</span>
+            </div>
+
+            <p class="relay-caption" id="relayCaption">
+              Claude Code edits <code>src/auth/verify.ts</code>, hits a failing test, and stops.
+              <code>ai-memd</code> distills an observation and updates the branch Live Handoff Card.
+            </p>
+
+            <div class="relay-split">
+              <div class="relay-pane">
+                <div class="pane-label" id="relayLeftLabel">HOOK PAYLOAD → NORMALIZED</div>
+                <pre class="code-mini"><code id="relayLeftCode"></code></pre>
+              </div>
+              <div class="relay-pane">
+                <div class="pane-label" id="relayRightLabel">LIVE HANDOFF CARD (~380 TOKENS)</div>
+                <pre class="code-mini"><code id="relayRightCode"></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="relay-footer">
+            <span class="relay-status">
+              <span class="pulse-dot"></span> Shared Store: <code>~/.ai-mem/memory.db</code>
+            </span>
+            <span class="relay-step-counter" id="relayCounter">Step 1 / 3</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- WHY AI-MEM BAND -->
+    <section class="band-strip">
+      <div class="container strip-grid">
+        <article class="strip-item reveal">
+          <span class="strip-num">01</span>
+          <h3>Live Handoff Cards</h3>
+          <p>
+            Beyond long-term episodic memory, every turn updates a ~400-token working-state card
+            keyed by <code>(project, git_branch)</code>—goal, completed work, open blockers,
+            active decisions, and touched files.
+          </p>
+        </article>
+        <article class="strip-item reveal reveal-delay-1">
+          <span class="strip-num">02</span>
+          <h3>Zero-Key Day-1 Mode</h3>
+          <p>
+            Works immediately offline with a deterministic heuristic observer and 256-dim local
+            semantic vectors—or automatically upgrades to Gemini Flash, OpenAI mini, Anthropic
+            Haiku, or local Ollama when configured.
+          </p>
+        </article>
+        <article class="strip-item reveal reveal-delay-2">
+          <span class="strip-num">03</span>
+          <h3>Drop-In Migration</h3>
+          <p>
+            Already using <code>claude-mem</code>? Run <code>ai-mem import-claude-mem</code> to
+            idempotently migrate your entire history with original timestamps and automatic git-repo
+            project auto-linking.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- INSTALLATION GUIDE -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 01 · INSTALLATION GUIDE</span>
+          <h2>Up and running in <em>four commands</em></h2>
+          <p class="section-sub">
+            <code>ai-mem</code> compiles to a single native Bun binary with zero npm runtime
+            dependencies. Install once, wire all three harnesses automatically, and enable macOS
+            <code>launchd</code> auto-start.
+          </p>
+        </div>
+
+        <div class="install-shell reveal">
+          <div class="tab-bar" role="tablist" aria-label="Installation modes">
+            <button class="tab-btn active" role="tab" aria-selected="true" data-install-tab="quickstart">
+              Quickstart (All 3)
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="antigravity">
+              <span class="sig sig-agy"></span> Antigravity CLI
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="claude">
+              <span class="sig sig-claude"></span> Claude Code
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="codex">
+              <span class="sig sig-codex"></span> OpenAI Codex CLI
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="migrate">
+              Migrate claude-mem
+            </button>
+          </div>
+
+          <!-- Panel: Quickstart -->
+          <div class="install-panel active" data-install-panel="quickstart">
+            <div class="install-steps">
+              <div class="step-card">
+                <div class="step-meta">
+                  <span class="step-num">STEP 1</span>
+                  <h4>Build &amp; install the standalone binary</h4>
+                  <p>
+                    Requires <a href="https://bun.sh" target="_blank" rel="noreferrer">Bun 1.2+</a>.
+                    On Apple Silicon macOS, remove any previous binary before copying and ad-hoc sign
+                    to prevent AMFI code-signature cache kills.
+                  </p>
+                </div>
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>zsh / bash</span>
+                    <button class="copy-btn" type="button" data-copy>Copy</button>
+                  </div>
+                  <pre><code>git clone &lt;your-repo-url&gt; ai-mem &amp;&amp; cd ai-mem
+bun install
+bun run build
+
+# Install into ~/.local/bin (Apple Silicon safe)
+mkdir -p ~/.local/bin
+rm -f ~/.local/bin/ai-mem &amp;&amp; cp dist/ai-mem ~/.local/bin/ai-mem
+codesign --force -s - ~/.local/bin/ai-mem</code></pre>
+                </div>
+              </div>
+
+              <div class="step-card">
+                <div class="step-meta">
+                  <span class="step-num">STEP 2</span>
+                  <h4>Wire all three harnesses automatically</h4>
+                  <p>
+                    Generates native plugin bundles and idempotently wires global configs for
+                    Antigravity, Claude Code, and OpenAI Codex CLI without overwriting existing
+                    hooks or MCP servers.
+                  </p>
+                </div>
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>zsh / bash</span>
+                    <button class="copy-btn" type="button" data-copy>Copy</button>
+                  </div>
+                  <pre><code>ai-mem install --all --binary ~/.local/bin/ai-mem</code></pre>
+                </div>
+              </div>
+
+              <div class="step-card">
+                <div class="step-meta">
+                  <span class="step-num">STEP 3</span>
+                  <h4>Start the background daemon &amp; SSE viewer</h4>
+                  <p>
+                    Install as a macOS <code>launchd</code> agent so <code>ai-memd</code> auto-starts
+                    on login (or run <code>ai-mem daemon start</code> on Linux).
+                  </p>
+                </div>
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>zsh / bash</span>
+                    <button class="copy-btn" type="button" data-copy>Copy</button>
+                  </div>
+                  <pre><code># macOS LaunchAgent (auto-starts on login)
+ai-mem service install --binary ~/.local/bin/ai-mem
+
+# Or manual background daemon
+ai-mem daemon start
+
+# Verify DB, daemon, and all 3 harnesses
+ai-mem doctor</code></pre>
+                </div>
+              </div>
+
+              <div class="step-card">
+                <div class="step-meta">
+                  <span class="step-num">STEP 4</span>
+                  <h4>Verify in any repository</h4>
+                  <p>
+                    Open a session in Claude Code, Codex CLI, or Antigravity—or inspect the real-time
+                    cross-harness memory stream at <code>http://127.0.0.1:37888</code>.
+                  </p>
+                </div>
+                <div class="code-block">
+                  <div class="code-head">
+                    <span>expected ai-mem doctor output</span>
+                    <button class="copy-btn" type="button" data-copy>Copy</button>
+                  </div>
+                  <pre><code>ai-mem doctor
+─────────────
+Home dir:      ~/.ai-mem
+Database:      ~/.ai-mem/memory.db (WAL + FTS5 OK)
+Daemon:        RUNNING (http://127.0.0.1:37888)
+Observer:      auto
+
+Installed Harness Plugins:
+  - antigravity  INSTALLED (hooks:ok, mcp:ok) -&gt; ~/.gemini/config/plugins/ai-mem
+  - claude-code  INSTALLED (hooks:ok, mcp:ok) -&gt; ~/.claude/plugins/ai-mem
+  - codex-cli    INSTALLED (hooks:ok, mcp:ok) -&gt; ~/.codex/plugins/ai-mem</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Antigravity -->
+          <div class="install-panel" data-install-panel="antigravity">
+            <div class="callout callout-agy">
+              <strong>Zero manual config edits:</strong> Antigravity auto-discovers native plugins
+              placed under <code>~/.gemini/config/plugins/ai-mem/</code> with root-level
+              <code>hooks.json</code>, <code>mcp_config.json</code>, <code>rules/AGENTS.md</code>,
+              and <code>skills/ai-mem-workflow/SKILL.md</code>.
+            </div>
+            <div class="code-block">
+              <div class="code-head">
+                <span>install Antigravity plugin only</span>
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+              </div>
+              <pre><code>ai-mem install --agy --binary ~/.local/bin/ai-mem</code></pre>
+            </div>
+            <div class="two-col-mini">
+              <div class="mini-card">
+                <h5>Root <code>hooks.json</code> Contract</h5>
+                <p>
+                  Registers <code>SessionStart</code>, <code>PreInvocation</code> (debounced to
+                  <code>invocationNum == 0</code>), <code>PostToolUse</code> (enriched via async
+                  <code>transcriptPath</code> tailing), and <code>Stop</code>.
+                </p>
+              </div>
+              <div class="mini-card">
+                <h5>Inline Banner via <code>user_markdown</code></h5>
+                <p>
+                  Uses Antigravity's strict camelCase protojson <code>injectSteps</code> with
+                  <code>metadata.user_markdown</code> so you see loaded context inline without
+                  burning extra model tokens.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Claude Code -->
+          <div class="install-panel" data-install-panel="claude">
+            <div class="callout callout-claude">
+              <strong>Non-destructive global wiring:</strong> <code>ai-mem install --claude</code>
+              writes the plugin bundle to <code>~/.claude/plugins/ai-mem/</code> and safely merges
+              hooks into <code>~/.claude/settings.json</code>, user MCP into <code>~/.claude.json</code>,
+              rules into <code>~/.claude/CLAUDE.md</code>, and the skill into <code>~/.claude/skills/</code>.
+            </div>
+            <div class="code-block">
+              <div class="code-head">
+                <span>install Claude Code integration</span>
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+              </div>
+              <pre><code>ai-mem install --claude --binary ~/.local/bin/ai-mem
+
+# Optional: load strictly as a scoped plugin directory
+claude --plugin-dir ~/.claude/plugins/ai-mem</code></pre>
+            </div>
+            <div class="two-col-mini">
+              <div class="mini-card">
+                <h5>Rich SessionStart Banner</h5>
+                <p>
+                  Returns top-level <code>systemMessage</code> (date- &amp; file-grouped observations
+                  plus active handoff) alongside <code>hookSpecificOutput.additionalContext</code>.
+                </p>
+              </div>
+              <div class="mini-card">
+                <h5>Preserves Existing Hooks</h5>
+                <p>
+                  Only replaces entries containing <code>hook claude-code</code>; your existing
+                  formatters, metrics, or security hooks stay untouched.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Codex CLI -->
+          <div class="install-panel" data-install-panel="codex">
+            <div class="callout callout-codex">
+              <strong>Real Codex CLI wiring:</strong> Codex CLI reads global MCP servers from
+              <code>~/.codex/config.toml</code> and global hooks from <code>~/.codex/hooks.json</code>
+              (it does not auto-load standalone folders under <code>~/.codex/plugins/</code>).
+              <code>ai-mem install --codex</code> configures all four files for you.
+            </div>
+            <div class="code-block">
+              <div class="code-head">
+                <span>install &amp; verify OpenAI Codex CLI</span>
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+              </div>
+              <pre><code>ai-mem install --codex --binary ~/.local/bin/ai-mem
+
+# Verify Codex registered the MCP server
+codex mcp list</code></pre>
+            </div>
+            <div class="two-col-mini">
+              <div class="mini-card">
+                <h5>One-Time Hook Trust Prompt</h5>
+                <p>
+                  Codex hashes every hook in <code>~/.codex/hooks.json</code>. On your next launch,
+                  approve the trust prompt for <code>ai-mem</code> once.
+                </p>
+              </div>
+              <div class="mini-card">
+                <h5>First-Turn Fallback Injection</h5>
+                <p>
+                  Because Codex CLI waits until your first prompt before firing
+                  <code>UserPromptSubmit</code>, <code>ai-mem</code> injects the full banner +
+                  context automatically on Turn 1 and stays silent on Turn 2+.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Migrate claude-mem -->
+          <div class="install-panel" data-install-panel="migrate">
+            <div class="callout callout-amber">
+              <strong>Bring your history with you:</strong> Migrates observations from
+              <code>~/.claude-mem/claude-mem.db</code> with original timestamps, computes local
+              semantic vectors for hybrid RRF search, and auto-links basename projects
+              (e.g. <code>pyxis</code> → <code>org/pyxis</code>) when you open any git repo.
+            </div>
+            <div class="code-block">
+              <div class="code-head">
+                <span>idempotent migration from claude-mem</span>
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+              </div>
+              <pre><code># Imports ~/.claude-mem/claude-mem.db (safe to re-run; skips duplicates)
+ai-mem import-claude-mem
+
+# Or specify a custom path
+ai-mem import-claude-mem --db /path/to/claude-mem.db</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARCHITECTURE SECTION -->
+    <section id="architecture" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 02 · SYSTEM ARCHITECTURE</span>
+          <h2>One core, <em>three thin adapters</em></h2>
+          <p class="section-sub">
+            Rather than maintaining three diverging memory plugins, all business logic lives in one
+            local SQLite-backed daemon and CLI binary. Click any architectural layer below to
+            inspect its responsibilities, packages, and failure modes.
+          </p>
+        </div>
+
+        <div class="arch-workspace reveal">
+          <!-- Interactive 4-Layer Architectural Stack -->
+          <div class="arch-diagram" role="list" aria-label="4-layer system architecture">
+            <button class="arch-layer active" data-layer="1" type="button">
+              <div class="layer-tag">LAYER 01</div>
+              <div class="layer-main">
+                <h4>Thin Native Harness Plugins</h4>
+                <p>Zero business logic · Native manifests, hooks, MCP configs, rules &amp; skills</p>
+                <div class="chip-row">
+                  <span class="chip chip-claude">Claude Code</span>
+                  <span class="chip chip-codex">Codex CLI</span>
+                  <span class="chip chip-agy">Antigravity CLI</span>
+                </div>
+              </div>
+              <span class="layer-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <div class="flow-connector" aria-hidden="true">
+              <span>stdin/stdout JSON (snake_case &amp; camelCase protojson) · JSON-RPC 2.0 MCP</span>
+            </div>
+
+            <button class="arch-layer" data-layer="2" type="button">
+              <div class="layer-tag">LAYER 02</div>
+              <div class="layer-main">
+                <h4>Protocol Normalizer &amp; Shared MCP Server</h4>
+                <p><code>ai-mem hook</code> · <code>ai-mem mcp</code> · 5 canonical events · 6 canonical tool verbs</p>
+                <div class="chip-row">
+                  <span class="chip">@ai-mem/adapters</span>
+                  <span class="chip">@ai-mem/mcp</span>
+                  <span class="chip">@ai-mem/cli</span>
+                </div>
+              </div>
+              <span class="layer-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <div class="flow-connector" aria-hidden="true">
+              <span>Unix Domain Socket (~/.ai-mem/ai-memd.sock) · Direct WAL Fallback · Inbox Spool</span>
+            </div>
+
+            <button class="arch-layer" data-layer="3" type="button">
+              <div class="layer-tag">LAYER 03</div>
+              <div class="layer-main">
+                <h4>Local Memory Daemon (<code>ai-memd</code>)</h4>
+                <p>Async WAL queue · Transcript Tailer · Pluggable Observer · Live Handoff Synthesizer · SSE Viewer</p>
+                <div class="chip-row">
+                  <span class="chip">@ai-mem/daemon</span>
+                  <span class="chip">@ai-mem/viewer</span>
+                  <span class="chip">127.0.0.1:37888</span>
+                </div>
+              </div>
+              <span class="layer-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <div class="flow-connector" aria-hidden="true">
+              <span>Secret Redaction · &lt;private&gt; Stripping · .aimemignore · Self-Tool Loop Guard</span>
+            </div>
+
+            <button class="arch-layer" data-layer="4" type="button">
+              <div class="layer-tag">LAYER 04</div>
+              <div class="layer-main">
+                <h4>Unified Local Store (<code>~/.ai-mem/memory.db</code>)</h4>
+                <p>SQLite 3 WAL · FTS5 BM25 · 256-dim Local/Provider Vectors · Reciprocal Rank Fusion</p>
+                <div class="chip-row">
+                  <span class="chip">@ai-mem/core</span>
+                  <span class="chip">SQLite WAL</span>
+                  <span class="chip">FTS5 + RRF</span>
+                </div>
+              </div>
+              <span class="layer-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <!-- Architecture Inspector Detail Card -->
+          <div class="arch-inspector" id="archInspector">
+            <div class="inspector-head">
+              <span class="inspector-kicker" id="inspKicker">LAYER 01 · HARNESS PLUGINS</span>
+              <span class="inspector-latency" id="inspBudget">0ms overhead</span>
+            </div>
+            <h3 id="inspTitle">Thin Native Harness Plugins</h3>
+            <p id="inspDesc"></p>
+
+            <div class="inspector-section">
+              <h5>Key Files &amp; Modules</h5>
+              <ul class="mono-list" id="inspFiles"></ul>
+            </div>
+
+            <div class="inspector-section">
+              <h5>Design Guarantees</h5>
+              <ul class="bullet-list" id="inspPoints"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Canonical Event & Tool Normalization Diagrams -->
+        <div class="norm-grid reveal">
+          <div class="spec-card">
+            <div class="spec-card-head">
+              <span class="spec-label">EVENT NORMALIZATION</span>
+              <h4>5 Canonical Lifecycle Events</h4>
+            </div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Canonical</th>
+                  <th>Claude / Codex</th>
+                  <th>Antigravity</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>session.start</code></td>
+                  <td><code>SessionStart</code></td>
+                  <td><code>SessionStart</code></td>
+                </tr>
+                <tr>
+                  <td><code>turn.start</code></td>
+                  <td><code>UserPromptSubmit</code></td>
+                  <td><code>PreInvocation</code> <small>(num==0)</small></td>
+                </tr>
+                <tr>
+                  <td><code>tool.observed</code></td>
+                  <td><code>PostToolUse</code></td>
+                  <td><code>PostToolUse</code> <small>(+transcript)</small></td>
+                </tr>
+                <tr>
+                  <td><code>turn.stop</code></td>
+                  <td><code>Stop</code></td>
+                  <td><code>Stop</code> <small>(!continuation)</small></td>
+                </tr>
+                <tr>
+                  <td><code>session.end</code></td>
+                  <td><code>SessionEnd</code></td>
+                  <td>Idle timeout flush</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-card-head">
+              <span class="spec-label">TOOL VERB UNIFICATION</span>
+              <h4>Cross-Harness Tool Mapping</h4>
+            </div>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Verb</th>
+                  <th>Raw Tool Names</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>file.read</code></td>
+                  <td><code>Read</code>, <code>read_file</code>, <code>view_file</code>, <code>view_file_outline</code></td>
+                </tr>
+                <tr>
+                  <td><code>file.write</code></td>
+                  <td><code>Edit</code>, <code>Write</code>, <code>apply_patch</code>, <code>edit_file</code>, <code>write_file</code></td>
+                </tr>
+                <tr>
+                  <td><code>shell.exec</code></td>
+                  <td><code>Bash</code>, <code>shell</code>, <code>run_command</code></td>
+                </tr>
+                <tr>
+                  <td><code>git.op</code></td>
+                  <td>Shell commands matching <code>git commit|checkout|merge|rebase|stash</code></td>
+                </tr>
+                <tr>
+                  <td><code>search.code</code></td>
+                  <td><code>Grep</code>, <code>Glob</code>, <code>grep_search</code>, <code>find_by_name</code></td>
+                </tr>
+                <tr>
+                  <td><code>mcp.call</code></td>
+                  <td><code>mcp__*</code> (auto-ignores <code>ai-mem</code>'s own <code>mem_*</code> tools)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HARNESS PROTOCOL MATRIX -->
+    <section id="harnesses" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 03 · HARNESS PROTOCOLS</span>
+          <h2>Handling every harness <em>quirk cleanly</em></h2>
+          <p class="section-sub">
+            All three CLIs support hooks, MCP, rules, and skills—but with sharp dialect differences.
+            <code>@ai-mem/adapters</code> isolates every single quirk behind a strict test-verified
+            protocol boundary.
+          </p>
+        </div>
+
+        <div class="table-wrap reveal">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th><span class="sig sig-claude"></span> Claude Code</th>
+                <th><span class="sig sig-codex"></span> OpenAI Codex CLI</th>
+                <th><span class="sig sig-agy"></span> Antigravity CLI (<code>agy</code>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>JSON Dialect</strong></td>
+                <td><code>snake_case</code></td>
+                <td><code>snake_case</code></td>
+                <td><strong>Strict <code>camelCase</code> protojson</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Global Wiring</strong></td>
+                <td><code>~/.claude/settings.json</code> + <code>~/.claude.json</code> + <code>CLAUDE.md</code></td>
+                <td><code>~/.codex/config.toml</code> + <code>~/.codex/hooks.json</code> + <code>AGENTS.md</code></td>
+                <td>Auto-discovered plugin at <code>~/.gemini/config/plugins/ai-mem/</code></td>
+              </tr>
+              <tr>
+                <td><strong>Context Injection</strong></td>
+                <td><code>hookSpecificOutput.additionalContext</code></td>
+                <td><code>hookSpecificOutput.additionalContext</code></td>
+                <td><code>injectSteps[].systemMessage.systemMessage</code></td>
+              </tr>
+              <tr>
+                <td><strong>User-Visible Banner</strong></td>
+                <td>Top-level <code>systemMessage</code></td>
+                <td>Top-level <code>systemMessage</code> (Turn-1 fallback supported)</td>
+                <td><code>systemMessage.metadata.user_markdown</code></td>
+              </tr>
+              <tr>
+                <td><strong>Tool Output Capture</strong></td>
+                <td>Included in <code>PostToolUse</code> stdin</td>
+                <td>Included in <code>PostToolUse</code> + <code>apply_patch</code> parser</td>
+                <td>Omitted from stdin; enriched asynchronously via <code>transcriptPath</code> tailer</td>
+              </tr>
+              <tr>
+                <td><strong>Turn Debouncing</strong></td>
+                <td><code>UserPromptSubmit</code> fires once per turn</td>
+                <td><code>UserPromptSubmit</code> fires once per turn; auto-injects if <code>SessionStart</code> skipped</td>
+                <td><code>PreInvocation</code> fires every model call; gated strictly on <code>invocationNum === 0</code></td>
+              </tr>
+              <tr>
+                <td><strong>Stop Output</strong></td>
+                <td><code>{}</code></td>
+                <td><code>{}</code></td>
+                <td><code>{"decision": "allow"}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MCP TOOLS & PROGRESSIVE DISCLOSURE -->
+    <section id="mcp" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 04 · SHARED MCP SERVER</span>
+          <h2>3-Layer <em>Progressive Disclosure</em></h2>
+          <p class="section-sub">
+            Dumping full logs into context wastes thousands of tokens. Every harness connects to the
+            same zero-dependency JSON-RPC 2.0 MCP server (<code>ai-mem mcp</code> over stdio or
+            <code>POST /mcp</code> over Streamable HTTP) exposing just <strong>5 focused tools</strong>.
+          </p>
+        </div>
+
+        <div class="mcp-layout reveal">
+          <div class="mcp-sidebar" role="tablist" aria-label="MCP tools">
+            <button class="mcp-tool-btn active" data-mcp="mem_handoff" type="button">
+              <span class="mcp-layer">LAYER 0</span>
+              <strong><code>mem_handoff</code></strong>
+              <span>Live working-state card (~300 tok)</span>
+            </button>
+            <button class="mcp-tool-btn" data-mcp="mem_search" type="button">
+              <span class="mcp-layer">LAYER 1</span>
+              <strong><code>mem_search</code></strong>
+              <span>Hybrid RRF index (~50–80 tok/row)</span>
+            </button>
+            <button class="mcp-tool-btn" data-mcp="mem_timeline" type="button">
+              <span class="mcp-layer">LAYER 2</span>
+              <strong><code>mem_timeline</code></strong>
+              <span>Cross-harness window around ID</span>
+            </button>
+            <button class="mcp-tool-btn" data-mcp="mem_get" type="button">
+              <span class="mcp-layer">LAYER 3</span>
+              <strong><code>mem_get</code></strong>
+              <span>Full narrative, facts &amp; files</span>
+            </button>
+            <button class="mcp-tool-btn" data-mcp="mem_save" type="button">
+              <span class="mcp-layer">WRITE</span>
+              <strong><code>mem_save</code></strong>
+              <span>Pin decisions, gotchas &amp; handoffs</span>
+            </button>
+          </div>
+
+          <div class="mcp-detail">
+            <div class="mcp-detail-head">
+              <div>
+                <span class="spec-label" id="mcpBadge">LAYER 0 · ACTIVE WORKING STATE</span>
+                <h3 id="mcpName"><code>mem_handoff</code></h3>
+              </div>
+              <span class="token-pill" id="mcpTokens">~300 tokens</span>
+            </div>
+            <p id="mcpDesc"></p>
+
+            <div class="mcp-code-grid">
+              <div class="code-block">
+                <div class="code-head">
+                  <span>Example Tool Call</span>
+                  <button class="copy-btn" type="button" data-copy>Copy</button>
+                </div>
+                <pre><code id="mcpCall"></code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>Response Shape</span>
+                  <button class="copy-btn" type="button" data-copy>Copy</button>
+                </div>
+                <pre><code id="mcpResp"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STORAGE, HYBRID SEARCH & PRIVACY -->
+    <section id="storage" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 05 · STORAGE, SEARCH &amp; PRIVACY</span>
+          <h2>Local SQLite, <em>hybrid ranking</em> &amp; zero leaks</h2>
+          <p class="section-sub">
+            No Docker containers, no external vector databases, and no unredacted secrets leaving
+            your laptop.
+          </p>
+        </div>
+
+        <div class="deep-grid reveal">
+          <article class="deep-card">
+            <span class="spec-label">SQLITE 3 WAL SCHEMA</span>
+            <h3>Single-file concurrent store</h3>
+            <p>
+              <code>~/.ai-mem/memory.db</code> runs in <code>WAL</code> mode with a 5s busy timeout,
+              allowing Claude Code, Codex CLI, and Antigravity to read concurrently while
+              <code>ai-memd</code> serializes writes.
+            </p>
+            <ul class="schema-list">
+              <li><code>projects</code> — Canonical <code>sha256(git_remote | root_path)</code> with automatic basename alias merging</li>
+              <li><code>sessions</code> — Unified sessions tagged by <code>harness</code>, <code>external_session_id</code>, and <code>git_branch</code></li>
+              <li><code>raw_events</code> — WAL-backed ingestion queue with 7-day auto-pruning</li>
+              <li><code>observations</code> + <code>observation_files</code> — Typed, token-counted distilled records</li>
+              <li><code>observations_fts</code> + <code>observation_embeddings</code> — FTS5 BM25 + Float32 vector BLOBs</li>
+              <li><code>handoffs</code> — Rolling working-state card keyed by <code>(project_id, git_branch)</code></li>
+            </ul>
+          </article>
+
+          <article class="deep-card">
+            <span class="spec-label">HYBRID RETRIEVAL + STALENESS</span>
+            <h3>FTS5 BM25 + Semantic RRF</h3>
+            <p>
+              Every query fuses exact lexical matches (<code>FTS5</code>) with cosine similarity
+              over dense vectors using Reciprocal Rank Fusion (<code>k = 60</code>) plus a
+              same-branch proximity boost:
+            </p>
+            <div class="formula-box">
+              <code>RRF(d) = 1 / (60 + rank<sub>fts</sub>) + (0.7 + 0.5·cos) / (60 + rank<sub>vec</sub>) + boost<sub>branch</sub></code>
+            </div>
+            <p>
+              Ships with a deterministic 256-dim local stem + character n-gram vector projection
+              (catches <em>authentication ↔ auth</em>, <em>caching ↔ cache</em> in &lt;1ms offline)
+              and supports Ollama, OpenAI, or Gemini embeddings. Observations whose referenced files
+              changed on disk afterward are automatically flagged <code>stale: true</code>.
+            </p>
+          </article>
+
+          <article class="deep-card">
+            <span class="spec-label">PRIVACY &amp; SANDBOX RESILIENCE</span>
+            <h3>Defense in depth before persistence</h3>
+            <ul class="bullet-list">
+              <li><strong><code>&lt;private&gt;...&lt;/private&gt;</code> stripping</strong> removes sensitive blocks before SQLite or LLM compression.</li>
+              <li><strong>Secret redaction</strong> scrubs OpenAI/Anthropic/Google/GitHub/AWS/Slack keys, JWTs, Bearer tokens, PEM blocks, and <code>.env</code> values.</li>
+              <li><strong><code>.aimemignore</code></strong> skips sensitive paths (plus <code>.env*</code>, <code>*.pem</code>, <code>*.key</code>, <code>credentials*</code> by default).</li>
+              <li><strong>3-tier transport fallback:</strong> Unix Domain Socket → Direct SQLite WAL → Monotonic atomic drop-files in <code>~/.ai-mem/inbox/</code> for strict sandboxes.</li>
+              <li><strong>Fail-open hooks:</strong> Any parse or IPC error exits cleanly with <code>{}</code> so a hook never stalls your terminal.</li>
+            </ul>
+          </article>
+
+          <article class="deep-card">
+            <span class="spec-label">PLUGGABLE OBSERVER</span>
+            <h3>Vendor-agnostic compression</h3>
+            <p>
+              Configure <code>~/.ai-mem/config.json</code> or environment variables to pick your
+              background compressor—or leave on <code>"auto"</code>:
+            </p>
+            <div class="code-block">
+              <div class="code-head">
+                <span>~/.ai-mem/config.json</span>
+                <button class="copy-btn" type="button" data-copy>Copy</button>
+              </div>
+              <pre><code>{
+  "httpPort": 37888,
+  "observer": {
+    "provider": "auto",
+    "ollamaUrl": "http://127.0.0.1:11434",
+    "batchWindowMs": 1500,
+    "maxRawRetentionDays": 7
+  },
+  "embeddings": {
+    "provider": "local-hash"
+  },
+  "handoff": {
+    "maxTokens": 450,
+    "recentObservationsLimit": 8
+  }
+}</code></pre>
+            </div>
+            <p class="small-note">
+              <code>auto</code> checks <code>GEMINI_API_KEY</code> → <code>OPENAI_API_KEY</code> →
+              <code>ANTHROPIC_API_KEY</code> and falls back seamlessly to the zero-LLM
+              <code>heuristic</code> observer on missing keys or network timeouts.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLI REFERENCE -->
+    <section id="cli" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-index">SECTION 06 · CLI REFERENCE</span>
+          <h2>Every command in <em>one binary</em></h2>
+          <p class="section-sub">
+            Whether invoked silently by a lifecycle hook, over stdio by an MCP client, or directly
+            in your terminal, everything routes through <code>ai-mem</code>.
+          </p>
+        </div>
+
+        <div class="cli-grid reveal">
+          <div class="cli-row">
+            <code>ai-mem install [--all|--agy|--claude|--codex] [--binary &lt;path&gt;]</code>
+            <span>Install native plugins and idempotently wire Codex &amp; Claude global configs.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem daemon &lt;start|run|stop|status&gt;</code>
+            <span>Manage the local IPC daemon, Streamable HTTP <code>/mcp</code>, and SSE viewer at <code>127.0.0.1:37888</code>.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem service &lt;install|uninstall|status&gt; [--binary &lt;path&gt;]</code>
+            <span>Install or remove the macOS <code>launchd</code> LaunchAgent (<code>com.ai-mem.daemon</code>).</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem doctor</code>
+            <span>Check SQLite WAL/FTS5 health, daemon status, memory counts, and all 3 harness integrations.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem import-claude-mem [--db &lt;path&gt;]</code>
+            <span>Idempotently import observations and timestamps from <code>~/.claude-mem/claude-mem.db</code>.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem handoff [--cwd &lt;dir&gt;]</code>
+            <span>Print the active Live Handoff Card and rendered <code>&lt;ai-mem-context&gt;</code> for the repo.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem search &lt;query&gt; [--harness &lt;h&gt;] [--all] [--limit N]</code>
+            <span>Run hybrid FTS5 + semantic vector RRF search from your terminal.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem save --title "..." --narrative "..." [--type decision] [--files a.ts]</code>
+            <span>Pin a durable observation directly into shared cross-harness memory.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem delete &lt;id&gt;</code>
+            <span>Delete an observation cleanly from SQLite, FTS5, and vector embeddings.</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem hook &lt;claude-code|codex-cli|antigravity&gt; [event]</code>
+            <span>Protocol-translating lifecycle hook shim (reads stdin JSON, outputs harness-native JSON).</span>
+          </div>
+          <div class="cli-row">
+            <code>ai-mem mcp</code>
+            <span>Start the shared JSON-RPC 2.0 stdio MCP server (<code>AI_MEM_HARNESS</code> tags writes).</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="dot-claude"></span>
+            <span class="dot-codex"></span>
+            <span class="dot-agy"></span>
+          </span>
+          <span class="brand-name">ai-mem</span>
+        </div>
+        <p class="footer-note">
+          Local-first cross-harness memory for Claude Code, OpenAI Codex CLI, and Antigravity CLI.
+        </p>
+      </div>
+      <div class="footer-links">
+        <a href="#install">Installation</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#harnesses">Harness Matrix</a>
+        <a href="#mcp">MCP Tools</a>
+        <a href="#cli">CLI Reference</a>
+        <a href="http://127.0.0.1:37888" target="_blank" rel="noreferrer">Local Viewer ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
