@@ -61,6 +61,20 @@ describe("observer: noise-filtering heuristic summarizer", () => {
     );
     expect(res.observations.length).toBe(0);
     expect(res.handoff?.goal).toBe("Redesign live viewer with paper card deck");
+
+    // Read-only Q&A turn (no edits, git ops, or tests) should not create a raw chat card
+    const qaRes = synthesizeHeuristically(
+      [
+        makeRawEvent({ eventType: "turn.start", prompt: "ok, can you make me understand the use of this project ?" }),
+        makeRawEvent({
+          eventType: "tool.observed",
+          canonicalTool: "file.read",
+          files: [{ path: "README.md", action: "read" }],
+        }),
+      ],
+      existing
+    );
+    expect(qaRes.observations.length).toBe(0);
   });
 
   test("summarizes file edits, git commits, and test passes instead of raw prompts", () => {
@@ -111,9 +125,11 @@ describe("observer: subscription-backed CLI invocations & loop guard", () => {
     expect(codexInv.args).toContain("gpt-5.1-codex-mini");
     expect(codexInv.stdinText).toBe("PROMPT");
 
-    const geminiInv = buildCliInvocation("antigravity", "/opt/homebrew/bin/gemini", config, "PROMPT");
-    expect(geminiInv.args).toContain("gemini-2.5-flash-lite");
-    expect(geminiInv.args).toContain("-p");
+    const agyInv = buildCliInvocation("antigravity", "/Users/dev/.local/bin/agy", config, "PROMPT");
+    expect(agyInv.binaryName).toBe("agy");
+    expect(agyInv.args).toContain("--disable-slash-commands");
+    expect(agyInv.args).toContain("gemini-4-hydrogen-low");
+    expect(agyInv.args).toContain("-p");
 
     const piInv = buildCliInvocation("pi", "/opt/homebrew/bin/pi", config, "PROMPT");
     expect(piInv.args).toContain("--no-session");

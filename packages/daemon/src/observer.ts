@@ -48,14 +48,14 @@ export type CliRunner = (invocation: CliInvocation, timeoutMs: number) => Promis
 const DEFAULT_CLI_MODELS: Record<HarnessName, string> = {
   "claude-code": "claude-haiku-4-5",
   "codex-cli": "gpt-5.1-codex-mini",
-  antigravity: "gemini-2.5-flash-lite",
+  antigravity: "gemini-4-hydrogen-low",
   pi: "",
 };
 
 const HARNESS_CLI_BINARY: Record<HarnessName, string> = {
   "claude-code": "claude",
   "codex-cli": "codex",
-  antigravity: "gemini",
+  antigravity: "agy",
   pi: "pi",
 };
 
@@ -208,11 +208,13 @@ export function synthesizeHeuristically(
 
   const observations: SynthesizedObservation[] = [];
 
-  // Only emit an observation when concrete engineering work happened (never for bare chat noise)
+  // Only emit an observation when concrete engineering work happened (edits, git ops, or test/build runs)
+  // Never store read-only Q&A chats as raw observation cards
   const hasMeaningfulWork =
     modifiedList.length > 0 ||
-    commands.length > 0 ||
-    (lastMeaningfulPrompt.length >= 24 && allFiles.length > 0);
+    gitOps.length > 0 ||
+    failedCommands.length > 0 ||
+    passedTests.length > 0;
 
   if (hasMeaningfulWork) {
     let type: ObservationType = "discovery";
@@ -380,16 +382,11 @@ function buildHeuristicTitle(
   if (passedTests.length > 0) {
     return `Verified: ${passedTests[passedTests.length - 1]!.cmd.slice(0, 80)}`;
   }
-  if (meaningfulPrompt) {
-    const firstLine = meaningfulPrompt.split("\n")[0]!.trim();
-    if (firstLine.length <= 96) return firstLine;
-    return `${firstLine.slice(0, 93)}...`;
-  }
   if (commands.length > 0) {
     const last = commands[commands.length - 1]!;
     return `Ran: ${last.cmd.slice(0, 80)}`;
   }
-  return "Session activity observed";
+  return "Engineering activity observed";
 }
 
 export function findCliBinary(binaryName: string): string | null {
@@ -485,7 +482,16 @@ export function buildCliInvocation(
         binaryName,
         binaryPath,
         model,
-        args: [...(model ? ["-m", model] : []), "-p", prompt],
+        args: [
+          "--output-format",
+          "text",
+          "--disable-slash-commands",
+          "--print-timeout",
+          "25s",
+          ...(model ? ["--model", model] : []),
+          "-p",
+          prompt,
+        ],
       };
     case "pi":
       return {
@@ -765,7 +771,7 @@ async function trySubscriptionCliSynthesis(
     if (!binaryPath) continue;
 
     const invocation = buildCliInvocation(targetHarness, binaryPath, config, prompt);
-    const raw = await cliRunner(invocation, 18_000);
+    const raw = await cliRunner(invocation, 30_000);
     if (!raw) continue;
 
     const parsed = parseSynthesisJson(

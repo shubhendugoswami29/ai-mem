@@ -22,7 +22,7 @@ export function getDefaultConfig(homeDir = resolveHomeDir()): AiMemConfig {
       cliModels: {
         "claude-code": "claude-haiku-4-5",
         "codex-cli": "gpt-5.1-codex-mini",
-        antigravity: "gemini-2.5-flash-lite",
+        antigravity: "gemini-4-hydrogen-low",
         pi: "",
       },
       ollamaUrl: process.env.AI_MEM_OLLAMA_URL || "http://127.0.0.1:11434",
