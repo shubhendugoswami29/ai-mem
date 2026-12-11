@@ -110,15 +110,15 @@ info "Wiring harness integrations (${HARNESS_FLAGS# })..."
 
 if [ "$NO_RESTART" != "1" ]; then
   info "Restarting ai-memd daemon..."
+  # Stop any existing daemon (whether started via launchd or `ai-mem daemon start`)
+  "$BIN_PATH" daemon stop >/dev/null 2>&1 || true
+  pkill -f "ai-mem daemon run" >/dev/null 2>&1 || true
+  sleep 1
   PLIST="$HOME/Library/LaunchAgents/com.ai-mem.daemon.plist"
   if [ "$(uname -s)" = "Darwin" ] && [ -f "$PLIST" ]; then
-    launchctl kickstart -k "gui/$(id -u)/com.ai-mem.daemon" >/dev/null 2>&1 || {
-      "$BIN_PATH" daemon stop >/dev/null 2>&1 || true
-      "$BIN_PATH" daemon start
-    }
-    ok "Restarted launchd service com.ai-mem.daemon"
+    launchctl kickstart -k "gui/$(id -u)/com.ai-mem.daemon" >/dev/null 2>&1 || "$BIN_PATH" daemon start
+    ok "Restarted ai-memd (launchd)"
   else
-    "$BIN_PATH" daemon stop >/dev/null 2>&1 || true
     "$BIN_PATH" daemon start
   fi
 fi
