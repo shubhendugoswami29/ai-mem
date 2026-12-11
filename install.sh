@@ -186,9 +186,16 @@ main() {
   fi
 
   if [ "$NO_SERVICE" != "1" ]; then
+    # Stop any running daemon from a previous installation so the new binary takes over
+    "$BIN_PATH" daemon stop >/dev/null 2>&1 || true
+    pkill -f "ai-mem daemon run" >/dev/null 2>&1 || true
+    sleep 1
     if [ "$OS" = "darwin" ]; then
       info "Installing macOS launchd auto-start daemon..."
       "$BIN_PATH" service install --binary "$BIN_PATH" || warn "launchd install skipped"
+      if ! "$BIN_PATH" daemon status 2>/dev/null | grep -q '"running": true'; then
+        "$BIN_PATH" daemon start || warn "daemon start skipped"
+      fi
     else
       info "Starting ai-mem background daemon..."
       "$BIN_PATH" daemon start || warn "daemon start skipped"

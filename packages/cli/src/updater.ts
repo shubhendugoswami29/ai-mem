@@ -279,25 +279,30 @@ export async function performSelfUpdate(
 
   // Restart running daemon so the new binary serves IPC + viewer immediately
   if (wasDaemonRunning && !options.noRestart) {
+    if (existsSync(config.pidPath)) {
+      const oldPid = Number(readFileSync(config.pidPath, "utf8").trim());
+      if (Number.isFinite(oldPid) && oldPid > 0) {
+        try {
+          process.kill(oldPid, "SIGTERM");
+        } catch {
+          // ignore
+        }
+      }
+    }
+    spawnSync("pkill", ["-f", "ai-mem daemon run"], { stdio: "ignore" });
+
     const launchdPlist = getLaunchAgentPath();
+    let restartedViaLaunchd = false;
     if (process.platform === "darwin" && existsSync(launchdPlist)) {
       const uid = typeof process.getuid === "function" ? process.getuid() : undefined;
       if (uid !== undefined) {
-        spawnSync("launchctl", ["kickstart", "-k", `gui/${uid}/com.ai-mem.daemon`], {
+        const res = spawnSync("launchctl", ["kickstart", "-k", `gui/${uid}/com.ai-mem.daemon`], {
           stdio: "ignore",
         });
+        restartedViaLaunchd = res.status === 0;
       }
-    } else {
-      if (existsSync(config.pidPath)) {
-        const oldPid = Number(readFileSync(config.pidPath, "utf8").trim());
-        if (Number.isFinite(oldPid) && oldPid > 0) {
-          try {
-            process.kill(oldPid, "SIGTERM");
-          } catch {
-            // ignore
-          }
-        }
-      }
+    }
+    if (!restartedViaLaunchd) {
       spawnSync(targetPath, ["daemon", "start"], { stdio: "ignore" });
     }
   }

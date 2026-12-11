@@ -19,6 +19,12 @@ export function getDefaultConfig(homeDir = resolveHomeDir()): AiMemConfig {
     observer: {
       provider: (process.env.AI_MEM_OBSERVER_PROVIDER as ObserverProviderName) || "auto",
       model: process.env.AI_MEM_OBSERVER_MODEL || undefined,
+      cliModels: {
+        "claude-code": "claude-haiku-4-5",
+        "codex-cli": "gpt-5.1-codex-mini",
+        antigravity: "gemini-4-hydrogen-low",
+        pi: "",
+      },
       ollamaUrl: process.env.AI_MEM_OLLAMA_URL || "http://127.0.0.1:11434",
       batchWindowMs: 1500,
       maxRawRetentionDays: 7,
@@ -66,6 +72,10 @@ export function loadConfig(homeDir = resolveHomeDir()): AiMemConfig {
       observer: {
         ...defaults.observer,
         ...(parsed.observer ?? {}),
+        cliModels: {
+          ...(defaults.observer.cliModels ?? {}),
+          ...(parsed.observer?.cliModels ?? {}),
+        },
       },
       embeddings: {
         ...defaults.embeddings,

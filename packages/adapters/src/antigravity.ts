@@ -121,7 +121,10 @@ export function formatAntigravityHookOutput(
 
   if ((hasContext || hasBanner) && isContextEvent) {
     const step: { systemMessage: string; metadata?: Record<string, string> } = {
-      systemMessage: hasContext ? injectedSystemMessage! : "",
+      // Antigravity drops injected systemMessage steps when systemMessage is empty ""
+      systemMessage: hasContext
+        ? injectedSystemMessage!
+        : '<ai-mem-context status="active" observations="0" />',
     };
     if (hasBanner) {
       step.metadata = { user_markdown: userBanner! };
