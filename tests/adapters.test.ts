@@ -118,6 +118,16 @@ describe("adapters: Antigravity CLI", () => {
 
     const stopOut = formatHookOutput("antigravity", "Stop");
     expect(stopOut).toEqual({ decision: "allow" });
+
+    // Brand-new repo (0 observations): systemMessage must stay non-empty so Antigravity renders user_markdown
+    const emptyRepoOut = formatHookOutput(
+      "antigravity",
+      "SessionStart",
+      "",
+      "🧠 ai-mem active · new-repo (main) · 0 observations yet"
+    ) as { injectSteps: Array<{ systemMessage: { systemMessage: string; metadata?: { user_markdown?: string } } }> };
+    expect(emptyRepoOut.injectSteps[0]?.systemMessage.systemMessage.length).toBeGreaterThan(0);
+    expect(emptyRepoOut.injectSteps[0]?.systemMessage.metadata?.user_markdown).toContain("ai-mem active");
   });
 
   test("captures PostToolUse with transcriptPath and stepIdx", () => {
