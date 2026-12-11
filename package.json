@@ -1,6 +1,6 @@
 {
   "name": "ai-mem",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Local-first, cross-harness persistent memory engine and live handoff protocol for Claude Code, OpenAI Codex CLI, Antigravity CLI, and Pi.",
   "license": "Apache-2.0",
