@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "bun run packages/cli/src/index.ts",
     "build": "bun build packages/cli/src/index.ts --compile --outfile dist/ai-mem",
+    "install:local": "sh scripts/install-local.sh",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   }
