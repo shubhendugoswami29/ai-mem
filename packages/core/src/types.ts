@@ -153,6 +153,7 @@ export interface SearchFilter {
 
 export type ObserverProviderName =
   | "auto"
+  | "cli"
   | "gemini"
   | "openai"
   | "anthropic"
@@ -170,6 +171,7 @@ export interface AiMemConfig {
   observer: {
     provider: ObserverProviderName;
     model?: string;
+    cliModels?: Partial<Record<HarnessName, string>>;
     ollamaUrl: string;
     batchWindowMs: number;
     maxRawRetentionDays: number;

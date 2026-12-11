@@ -14,7 +14,12 @@ import {
   type ObservationType,
 } from "@ai-mem/core";
 import { formatHookOutput, parseHarnessName, parseHookInput } from "@ai-mem/adapters";
-import { dispatchHookEvent, isDaemonHealthy, startDaemon } from "@ai-mem/daemon";
+import {
+  detectAvailableCliSummarizers,
+  dispatchHookEvent,
+  isDaemonHealthy,
+  startDaemon,
+} from "@ai-mem/daemon";
 import { createStreamableHttpMcpHandler, executeMcpTool, runStdioMcpServer } from "@ai-mem/mcp";
 import {
   buildInstallTarget,
@@ -52,6 +57,12 @@ function hasFlag(args: string[], flag: string): boolean {
 }
 
 async function cmdHook(args: string[]): Promise<void> {
+  // Hard recursion guard: internal summarizer subprocesses set AI_MEM_DISABLED=1
+  if (process.env.AI_MEM_DISABLED === "1") {
+    process.stdout.write("{}\n");
+    return;
+  }
+
   const harnessArg = args[0] || getFlag(args, "--harness");
   const eventHint = args[1] && !args[1].startsWith("--") ? args[1] : getFlag(args, "--event");
 
@@ -309,7 +320,15 @@ async function cmdDoctor(): Promise<void> {
   console.log(`Home dir:      ${config.homeDir}`);
   console.log(`Database:      ${config.dbPath} (WAL + FTS5 OK)`);
   console.log(`Daemon:        ${daemonRunning ? `RUNNING (http://${config.httpHost}:${config.httpPort})` : "STOPPED (hooks fall back to direct SQLite WAL)"}`);
-  console.log(`Observer:      ${config.observer.provider}`);
+  const cliSummarizers = detectAvailableCliSummarizers(config);
+  const observerDetail =
+    (config.observer.provider === "auto" || config.observer.provider === "cli") &&
+    cliSummarizers.length > 0
+      ? `${config.observer.provider} (subscription CLIs: ${cliSummarizers
+          .map((c) => `${c.binaryName}[${c.model}]`)
+          .join(", ")})`
+      : config.observer.provider;
+  console.log(`Observer:      ${observerDetail}`);
   console.log(
     `Memory stats:  ${stats.projects} projects, ${stats.sessions} sessions, ${stats.observations} observations, ${stats.handoffs} handoffs`
   );
