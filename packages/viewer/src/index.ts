@@ -1137,6 +1137,217 @@ export function renderViewerHtml(): string {
       margin: 0;
       font-size: 14px;
     }
+
+    /* Export File Viewer Modal & Share Controls */
+    .rail-export-bar {
+      border-top: 1px solid var(--rule);
+      padding-top: 12px;
+      margin-top: 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .rail-export-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .repo-home-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mini-export-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-radius: 5px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .mini-export-btn:hover {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(20, 21, 23, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: min(920px, 100%);
+      max-height: 88vh;
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-radius: 16px;
+      box-shadow: 0 32px 80px -24px rgba(18, 21, 27, 0.55);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--rule);
+    }
+    .modal-head h2 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 28px;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: grid;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--rule-strong);
+      border-radius: 12px;
+      background: var(--surface);
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--ink);
+      background: var(--paper-alt);
+    }
+    .dropzone-title {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+    .dropzone-sub {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .export-meta-card {
+      background: var(--terminal);
+      color: var(--terminal-text);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+    }
+    .export-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .export-meta-item span {
+      display: block;
+      font-size: 10px;
+      color: var(--terminal-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 2px;
+    }
+
+    .preview-list {
+      display: grid;
+      gap: 10px;
+    }
+    .preview-obs {
+      background: var(--surface);
+      border: 1px solid var(--rule-strong);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    .preview-obs:hover {
+      border-color: var(--ink);
+    }
+    .preview-obs-detail {
+      margin-top: 10px;
+      padding: 12px 14px;
+      background: var(--terminal);
+      color: var(--terminal-text);
+      border-radius: 8px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .modal-footer {
+      padding: 14px 22px;
+      background: var(--surface);
+      border-top: 1px solid var(--rule);
+      display: grid;
+      gap: 10px;
+    }
+    .import-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .confirm-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: rgba(217, 119, 6, 0.12);
+      border: 1px solid rgba(217, 119, 6, 0.45);
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .confirm-box.open {
+      display: flex;
+    }
+    .import-status {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: none;
+    }
+    .import-status.ok {
+      display: block;
+      background: rgba(14, 159, 110, 0.12);
+      color: #065f46;
+      border: 1px solid rgba(14, 159, 110, 0.35);
+    }
+    .import-status.err {
+      display: block;
+      background: rgba(185, 28, 28, 0.1);
+      color: var(--danger);
+      border: 1px solid rgba(185, 28, 28, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -1158,6 +1369,7 @@ export function renderViewerHtml(): string {
 
       <div class="topbar-right">
         <div class="stats-strip" id="statsBar">Loading...</div>
+        <button class="btn-outline" id="openExportViewerBtn" type="button">↑ Export Viewer / Import</button>
         <button class="btn-ink" id="toggleSaveBtn" type="button">+ Quick Save</button>
       </div>
     </div>
@@ -1254,13 +1466,55 @@ export function renderViewerHtml(): string {
     </div>
   </main>
 
+  <!-- Export File Viewer & Confirmed Import Modal -->
+  <div class="modal-backdrop" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow" style="margin-bottom:2px;">PORTABLE SQLITE SNAPSHOT (.AIMEM.DB)</div>
+          <h2 id="shareModalTitle">Export File Viewer &amp; Import</h2>
+        </div>
+        <button class="btn-outline" id="closeShareModalBtn" type="button">Close ✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="dropzone" id="exportDropzone">
+          <div class="dropzone-title">Drop an <code>.aimem.db</code> export file here, or click to browse</div>
+          <div class="dropzone-sub">Read-only preview first — nothing is imported until you explicitly confirm below</div>
+          <input id="exportFileInput" type="file" accept=".db,.sqlite,.sqlite3,.aimem.db" style="display:none;" />
+        </div>
+        <div class="import-status" id="importStatusBox"></div>
+        <div id="exportPreviewRoot"></div>
+      </div>
+      <div class="modal-footer" id="exportImportFooter" style="display:none;">
+        <div class="import-controls">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label for="importTargetRepo" style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);">TARGET REPOSITORY:</label>
+            <select id="importTargetRepo"></select>
+          </div>
+          <button class="btn-ink" id="requestImportBtn" type="button">Import into Selected Repo…</button>
+        </div>
+        <div class="confirm-box" id="importConfirmBox">
+          <span id="importConfirmText"></span>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-outline" id="cancelImportConfirmBtn" type="button">Cancel</button>
+            <button class="btn-ink" id="confirmImportBtn" type="button">✓ Confirm Import</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const expanded = new Map();
     let projectsCache = [];
     let handoffsCache = [];
     let observationsCache = [];
+    let exportHistoryCache = [];
     let selectedRepoId = "";
     let viewMode = "deck";
+    let loadedExportBytes = null;
+    let loadedExportPreview = null;
+    const previewExpanded = new Set();
 
     function readRepoFromHash() {
       if (!location.hash.startsWith("#/repo/")) return "";
@@ -1345,14 +1599,16 @@ export function renderViewerHtml(): string {
       if (harness) params.set('harness', harness);
       if (type) params.set('type', type);
 
-      const [projRes, handoffRes, obsRes] = await Promise.all([
+      const [projRes, handoffRes, obsRes, expRes] = await Promise.all([
         fetch('/api/projects'),
         fetch('/api/handoffs'),
         fetch('/api/search?' + params.toString()),
+        fetch('/api/exports'),
       ]);
       projectsCache = await projRes.json();
       handoffsCache = await handoffRes.json();
       observationsCache = await obsRes.json();
+      exportHistoryCache = await expRes.json();
     }
 
     function buildRepoGroups() {
@@ -1556,7 +1812,10 @@ export function renderViewerHtml(): string {
                     (totalChats === 1 ? 'chat' : 'chats') +
                     (handoffCount ? ' · ' + handoffCount + ' handoff' + (handoffCount === 1 ? '' : 's') : '') +
                   '</span>' +
-                  '<span class="repo-open-cta">Open deck →</span>' +
+                  '<span class="repo-home-actions">' +
+                    '<span class="mini-export-btn" data-export-repo="' + esc(g.project.id) + '" title="Download portable SQLite export">↓ Export</span>' +
+                    '<span class="repo-open-cta">Open deck →</span>' +
+                  '</span>' +
                 '</div>' +
               '</button>'
             );
@@ -1569,6 +1828,29 @@ export function renderViewerHtml(): string {
           navigateToRepo(card.getAttribute('data-open-repo') || "");
         };
       }
+      for (const expBtn of root.querySelectorAll('[data-export-repo]')) {
+        expBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          triggerRepoExport(expBtn.getAttribute('data-export-repo') || "");
+        };
+      }
+    }
+
+    async function triggerRepoExport(projectId) {
+      if (!projectId) return;
+      const res = await fetch('/api/export?project=' + encodeURIComponent(projectId));
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const filename = res.headers.get('X-Ai-Mem-Export-Filename') || 'ai-mem-export.aimem.db';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      await refreshAll();
     }
 
     function renderHandoffCardHtml(h, cardIdx, totalCards) {
@@ -1757,6 +2039,11 @@ export function renderViewerHtml(): string {
           const repoShortName = slashIdx > 0 ? rawName.slice(slashIdx + 1) : rawName;
           const cleanRemote = cleanRemoteDisplay(g.project.gitRemote || g.project.rootPath);
 
+          const lastExport = exportHistoryCache.find((e) => e.sourceProjectId === g.project.id);
+          const lastExportLabel = lastExport
+            ? 'Last export: v' + lastExport.exportSequence + ' · ' + new Date(lastExport.exportedAt).toLocaleDateString()
+            : 'No exports yet';
+
           return (
             '<section class="repo-section" data-repo-section="' + esc(g.project.id) + '">' +
               '<aside class="repo-rail">' +
@@ -1781,6 +2068,10 @@ export function renderViewerHtml(): string {
                     '<button class="deck-nav-btn" data-step="-1" type="button">↑ Prev</button>' +
                     '<button class="deck-nav-btn" data-step="1" type="button">Next ↓</button>' +
                   '</div>' +
+                '</div>' +
+                '<div class="rail-export-bar">' +
+                  '<button class="btn-outline" data-rail-export="' + esc(g.project.id) + '" type="button">↓ Export .aimem.db</button>' +
+                  '<span class="rail-export-meta">' + esc(lastExportLabel) + '</span>' +
                 '</div>' +
               '</aside>' +
               '<div class="deck-stage">' + cardsHtml + '</div>' +
@@ -1834,6 +2125,10 @@ export function renderViewerHtml(): string {
           if (list[0]) expanded.set(id, list[0]);
           renderDecks();
         };
+      }
+
+      for (const railExp of document.querySelectorAll('[data-rail-export]')) {
+        railExp.onclick = () => triggerRepoExport(railExp.getAttribute('data-rail-export') || "");
       }
 
       for (const section of document.querySelectorAll('.repo-section')) {
@@ -1980,6 +2275,253 @@ export function renderViewerHtml(): string {
     document.querySelector('.brand').onclick = (ev) => {
       ev.preventDefault();
       navigateToRepo("");
+    };
+
+    // Export File Viewer & Confirmed Import Modal logic
+    const shareModal = document.getElementById('shareModal');
+    const exportDropzone = document.getElementById('exportDropzone');
+    const exportFileInput = document.getElementById('exportFileInput');
+    const exportPreviewRoot = document.getElementById('exportPreviewRoot');
+    const exportImportFooter = document.getElementById('exportImportFooter');
+    const importTargetRepo = document.getElementById('importTargetRepo');
+    const importConfirmBox = document.getElementById('importConfirmBox');
+    const importConfirmText = document.getElementById('importConfirmText');
+    const importStatusBox = document.getElementById('importStatusBox');
+
+    function setImportStatus(kind, msg) {
+      importStatusBox.className = 'import-status' + (kind ? ' ' + kind : '');
+      importStatusBox.textContent = msg || '';
+    }
+
+    function openShareModal() {
+      shareModal.classList.add('open');
+      setImportStatus('', '');
+      importConfirmBox.classList.remove('open');
+      populateImportRepoSelect();
+    }
+
+    function closeShareModal() {
+      shareModal.classList.remove('open');
+      importConfirmBox.classList.remove('open');
+    }
+
+    function populateImportRepoSelect(preferredName) {
+      importTargetRepo.innerHTML = projectsCache
+        .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
+        .join('');
+      if (selectedRepoId) {
+        importTargetRepo.value = selectedRepoId;
+      } else if (preferredName) {
+        const match = projectsCache.find(
+          (p) => p.name.toLowerCase() === String(preferredName).toLowerCase()
+        );
+        if (match) importTargetRepo.value = match.id;
+      }
+    }
+
+    function renderExportPreview() {
+      if (!loadedExportPreview) {
+        exportPreviewRoot.innerHTML = '';
+        exportImportFooter.style.display = 'none';
+        return;
+      }
+      const m = loadedExportPreview.meta;
+      const obs = loadedExportPreview.observations || [];
+      const handoffs = loadedExportPreview.handoffs || [];
+
+      const rangeText =
+        m.fromObservationId !== null && m.untilObservationId !== null
+          ? '#' + m.fromObservationId + ' → #' + m.untilObservationId
+          : 'none';
+      const untilDate = m.untilTimestamp ? new Date(m.untilTimestamp).toLocaleString() : 'n/a';
+
+      const handoffsHtml = handoffs.length
+        ? '<div class="preview-list">' +
+          handoffs
+            .map(
+              (h) =>
+                '<div class="export-meta-card" style="background:var(--terminal-head);">' +
+                  '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11px;">' +
+                    '<span>HANDOFF · ' + esc(h.gitBranch) + '</span>' +
+                    '<span>' + esc(h.lastHarness) + ' · ' + esc(new Date(h.updatedAt).toLocaleString()) + '</span>' +
+                  '</div>' +
+                  '<div style="font-size:16px;font-weight:600;color:#fff;">' + esc(h.goal) + '</div>' +
+                  (h.completed.length ? '<div style="font-size:12.5px;color:#cbd5e1;">Done: ' + esc(h.completed.join('; ')) + '</div>' : '') +
+                  (h.blockers.length ? '<div style="font-size:12.5px;color:#fdba74;">Blockers: ' + esc(h.blockers.join('; ')) + '</div>' : '') +
+                '</div>'
+            )
+            .join('') +
+          '</div>'
+        : '';
+
+      const obsHtml = obs.length
+        ? '<div class="preview-list">' +
+          obs
+            .map((o) => {
+              const isOpen = previewExpanded.has(o.id);
+              return (
+                '<div class="preview-obs" data-preview-obs="' + o.id + '">' +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                      '<span class="obs-id">#' + o.id + '</span>' +
+                      '<span class="badge ' + esc(o.harness) + '"><span class="sig ' + harnessDotClass(o.harness) + '"></span>' + esc(o.harness) + '</span>' +
+                      '<span class="badge type">' + esc(o.type) + '</span>' +
+                      '<span class="branch-chip">' + esc(o.gitBranch) + '</span>' +
+                    '</div>' +
+                    '<span class="card-slot-label">' + esc(new Date(o.createdAt).toLocaleString()) + '</span>' +
+                  '</div>' +
+                  '<div style="font-weight:600;font-size:15px;">' + esc(o.title) + '</div>' +
+                  (isOpen
+                    ? '<div class="preview-obs-detail">' +
+                        esc(o.narrative) +
+                        (o.facts && o.facts.length ? '\\n\\nFacts:\\n- ' + o.facts.map(esc).join('\\n- ') : '') +
+                      '</div>'
+                    : '') +
+                '</div>'
+              );
+            })
+            .join('') +
+          '</div>'
+        : '<div class="empty-state"><p>This export file contains 0 observations.</p></div>';
+
+      exportPreviewRoot.innerHTML =
+        '<div class="export-meta-card">' +
+          '<div class="export-meta-grid">' +
+            '<div class="export-meta-item"><span>Source Repository</span>' + esc(m.sourceProjectName) + '</div>' +
+            '<div class="export-meta-item"><span>Export Version</span>v' + esc(m.exportSequence) + ' (ai-mem v' + esc(m.aiMemVersion) + ')</div>' +
+            '<div class="export-meta-item"><span>Exported Date</span>' + esc(new Date(m.exportedAt).toLocaleString()) + '</div>' +
+            '<div class="export-meta-item"><span>Covered Through</span>' + esc(untilDate) + ' (' + esc(rangeText) + ')</div>' +
+            '<div class="export-meta-item"><span>Contents</span>' + m.observationCount + ' observations · ' + m.handoffCount + ' handoffs</div>' +
+          '</div>' +
+        '</div>' +
+        handoffsHtml +
+        obsHtml;
+
+      for (const el of exportPreviewRoot.querySelectorAll('[data-preview-obs]')) {
+        el.onclick = () => {
+          const id = Number(el.getAttribute('data-preview-obs'));
+          if (previewExpanded.has(id)) previewExpanded.delete(id);
+          else previewExpanded.add(id);
+          renderExportPreview();
+        };
+      }
+
+      populateImportRepoSelect(m.sourceProjectName);
+      exportImportFooter.style.display = projectsCache.length > 0 ? 'grid' : 'none';
+    }
+
+    async function handleExportFileSelected(file) {
+      if (!file) return;
+      setImportStatus('', '');
+      importConfirmBox.classList.remove('open');
+      previewExpanded.clear();
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const res = await fetch('/api/export/inspect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          loadedExportBytes = null;
+          loadedExportPreview = null;
+          renderExportPreview();
+          setImportStatus('err', data.error || 'Could not parse export file.');
+          return;
+        }
+        loadedExportBytes = bytes;
+        loadedExportPreview = data;
+        renderExportPreview();
+      } catch (err) {
+        setImportStatus('err', 'Failed to inspect file: ' + (err && err.message ? err.message : String(err)));
+      }
+    }
+
+    document.getElementById('openExportViewerBtn').onclick = openShareModal;
+    document.getElementById('closeShareModalBtn').onclick = closeShareModal;
+    shareModal.onclick = (ev) => {
+      if (ev.target === shareModal) closeShareModal();
+    };
+    exportDropzone.onclick = () => exportFileInput.click();
+    exportDropzone.ondragover = (ev) => {
+      ev.preventDefault();
+      exportDropzone.classList.add('dragover');
+    };
+    exportDropzone.ondragleave = () => exportDropzone.classList.remove('dragover');
+    exportDropzone.ondrop = (ev) => {
+      ev.preventDefault();
+      exportDropzone.classList.remove('dragover');
+      const file = ev.dataTransfer?.files?.[0];
+      if (file) handleExportFileSelected(file);
+    };
+    exportFileInput.onchange = () => {
+      const file = exportFileInput.files?.[0];
+      if (file) handleExportFileSelected(file);
+      exportFileInput.value = '';
+    };
+
+    document.getElementById('requestImportBtn').onclick = () => {
+      if (!loadedExportPreview || !loadedExportBytes) return;
+      const targetOpt = importTargetRepo.options[importTargetRepo.selectedIndex];
+      const targetName = targetOpt ? targetOpt.textContent : 'selected repository';
+      const m = loadedExportPreview.meta;
+      importConfirmText.textContent =
+        'Confirm import of ' +
+        m.observationCount +
+        ' observations & ' +
+        m.handoffCount +
+        ' handoffs (Export v' +
+        m.exportSequence +
+        ' from ' +
+        m.sourceProjectName +
+        ') into "' +
+        targetName +
+        '"?';
+      importConfirmBox.classList.add('open');
+    };
+
+    document.getElementById('cancelImportConfirmBtn').onclick = () => {
+      importConfirmBox.classList.remove('open');
+    };
+
+    document.getElementById('confirmImportBtn').onclick = async () => {
+      if (!loadedExportBytes || !importTargetRepo.value) return;
+      const targetId = importTargetRepo.value;
+      try {
+        const res = await fetch(
+          '/api/import?project=' + encodeURIComponent(targetId) + '&confirmed=true',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'X-Ai-Mem-Confirm': 'true',
+            },
+            body: loadedExportBytes,
+          }
+        );
+        const data = await res.json();
+        importConfirmBox.classList.remove('open');
+        if (!res.ok) {
+          setImportStatus('err', data.error || 'Import failed.');
+          return;
+        }
+        setImportStatus(
+          'ok',
+          'Imported ' +
+            data.importedObservations +
+            ' observations and ' +
+            data.importedHandoffs +
+            ' handoffs into ' +
+            data.targetProjectName +
+            ' (' +
+            data.skippedDuplicates +
+            ' duplicates skipped).'
+        );
+        await refreshAll();
+      } catch (err) {
+        setImportStatus('err', 'Import error: ' + (err && err.message ? err.message : String(err)));
+      }
     };
 
     const livePill = document.getElementById('livePill');

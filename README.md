@@ -28,7 +28,8 @@ Developers increasingly switch between AI coding CLIs mid-project—or mid-task�
 - **3-Layer Progressive Disclosure:** Minimal 5-tool footprint (`mem_handoff`, `mem_search` → `mem_timeline` → `mem_get`, plus `mem_save`) prevents context-window bloat.
 - **Zero-Key Day-1 Mode:** Works completely offline out of the box using a deterministic heuristic observer and 256-dim local semantic vectors fused with SQLite `FTS5` via Reciprocal Rank Fusion (RRF)—and auto-upgrades to Gemini Flash, OpenAI mini, Anthropic Haiku, or local Ollama when configured.
 - **Privacy-First & Sandbox-Resilient:** Strips `<private>...</private>` blocks, redacts API keys/JWTs/PEMs/Bearer tokens, honors `.aimemignore`, and falls back cleanly from Unix Domain Socket → SQLite WAL → atomic inbox spool files.
-- **Editorial Live Viewer (`http://127.0.0.1:37888`):** Real-time SSE web dashboard grouped by repository with scroll-driven context card decks, live handoff inspection, hybrid search, and quick save.
+- **Editorial Live Viewer (`http://127.0.0.1:37888`):** Real-time SSE web dashboard grouped by repository with scroll-driven context card decks, live handoff inspection, hybrid search, quick save, and a built-in **Export File Viewer** for inspecting and importing shared `.aimem.db` bundles.
+- **Portable Repository Memory Sharing:** Export any repository's memory to a single self-contained SQLite file (`.aimem.db`) with per-repo export versioning (`v1`, `v2`, …), date/observation-ID coverage watermarks, `--since-last` incremental exports, read-only inspection, and confirmation-gated import into any target repository.
 - **Self-Updating CLI:** Background release checks surface non-blocking update notices in SessionStart banners, `ai-mem doctor`, and the Live Viewer, with SHA-256 verified upgrades via `ai-mem update`.
 - **Drop-in `claude-mem` Migration:** Idempotently migrate `~/.claude-mem/claude-mem.db` with preserved timestamps and automatic git-repo linking.
 
@@ -93,6 +94,7 @@ When `ai-memd` is running, open **[http://127.0.0.1:37888](http://127.0.0.1:3788
 - **Home Directory:** Clean repository cards showing active branches, participating harnesses, latest goal preview, and chat/handoff counts.
 - **Repository Context Deck:** Click any repository to scroll through its stacked context cards — flagship dark Live Handoff Card at the front, followed by harness-accented observation cards that expand inline to show full narratives and atomic facts.
 - **Hybrid Search & Quick Save:** Filter by keyword, harness, or observation type, toggle `Deck | Grid` layouts, or pin a durable memory directly from the browser.
+- **Share & Export File Viewer:** Click `↓ Export` on any repository card (with `Last export: vN · date` tracking) to download a portable `.aimem.db` SQLite bundle, or open `↑ Export Viewer / Import` to drag-and-drop any `.aimem.db` file, inspect its export version, date, covered-through watermark, handoffs, and observations read-only, pick a target repo, and confirm before importing.
 
 ---
 
@@ -105,6 +107,8 @@ When `ai-memd` is running, open **[http://127.0.0.1:37888](http://127.0.0.1:3788
 | `ai-mem service <install\|uninstall\|status> [--binary <path>]` | Install or remove the macOS `launchd` auto-start agent (`com.ai-mem.daemon`) |
 | `ai-mem doctor` | Check SQLite WAL/FTS5 health, daemon status, version/updates, and all 4 harness integrations |
 | `ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]` | Check GitHub Releases or self-update with SHA-256 verification, plugin refresh, and daemon restart |
+| `ai-mem export [--cwd <dir>] [--project <id\|name>] [--branch <branch>] [--since-last] [--out <file>]` | Export a repository's memory to a portable versioned SQLite `.aimem.db` file with date & observation watermarks |
+| `ai-mem import <file.aimem.db> [--cwd <dir>] [--project <id\|name>] [--inspect] [--yes]` | Inspect a `.aimem.db` export and import it into a target repository (always confirms interactively unless `--yes`) |
 | `ai-mem import-claude-mem [--db <path>]` | Idempotently migrate observations and timestamps from `~/.claude-mem/claude-mem.db` |
 | `ai-mem handoff [--cwd <dir>]` | Print the active Live Handoff Card and rendered `<ai-mem-context>` for the current repo/branch |
 | `ai-mem search <query> [--harness <h>] [--all] [--limit N]` | Run hybrid FTS5 + semantic vector RRF search from your terminal |

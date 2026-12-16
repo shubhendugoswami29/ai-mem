@@ -170,6 +170,26 @@ CREATE TABLE IF NOT EXISTS observation_embeddings (
   vector BLOB NOT NULL,
   FOREIGN KEY(observation_id) REFERENCES observations(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS export_history (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  export_sequence INTEGER NOT NULL,
+  ai_mem_version TEXT NOT NULL,
+  schema_version INTEGER NOT NULL,
+  git_branch TEXT,
+  from_observation_id INTEGER,
+  until_observation_id INTEGER,
+  from_timestamp TEXT,
+  until_timestamp TEXT,
+  observation_count INTEGER NOT NULL,
+  handoff_count INTEGER NOT NULL,
+  file_path TEXT,
+  exported_at TEXT NOT NULL,
+  FOREIGN KEY(project_id) REFERENCES projects(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_export_history_project ON export_history(project_id, export_sequence DESC);
 `;
 
 function sanitizeFtsQuery(query: string): string {
