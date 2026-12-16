@@ -1,7 +1,15 @@
-import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   AI_MEM_VERSION,
+  buildDefaultExportFilename,
   ensureDataDir,
+  exportProjectMemory,
+  importExportBuffer,
+  inspectExportBuffer,
+  listExportHistory,
   readCachedUpdateStatus,
   refreshUpdateCheck,
   resolveProjectInfo,
@@ -194,6 +202,104 @@ export function createDaemonFetchHandler(
 
       if (path === "/api/projects" && req.method === "GET") {
         return json(engine.store.listProjects());
+      }
+
+      if (path === "/api/exports" && req.method === "GET") {
+        const projectId = url.searchParams.get("project") || undefined;
+        return json(listExportHistory(engine.store, projectId));
+      }
+
+      if (path === "/api/export" && req.method === "GET") {
+        const projectId = url.searchParams.get("project");
+        if (!projectId) {
+          return json({ error: "Missing required query parameter: project" }, 400);
+        }
+        const gitBranch = url.searchParams.get("branch") || undefined;
+        const sinceLast =
+          url.searchParams.get("sinceLast") === "1" || url.searchParams.get("sinceLast") === "true";
+        const tempPath = join(tmpdir(), `ai-mem-dl-${process.pid}-${randomUUID().slice(0, 8)}.aimem.db`);
+        try {
+          const exported = exportProjectMemory(engine.store, {
+            projectId,
+            outputPath: tempPath,
+            gitBranch,
+            sinceLast,
+          });
+          const bytes = readFileSync(tempPath);
+          const filename = buildDefaultExportFilename(
+            exported.meta.sourceProjectName,
+            exported.meta.exportSequence,
+            new Date(exported.meta.exportedAt)
+          );
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/x-sqlite3",
+              "Content-Disposition": `attachment; filename="${filename}"`,
+              "X-Ai-Mem-Export-Version": `v${exported.meta.exportSequence}`,
+              "X-Ai-Mem-Export-Filename": filename,
+              "Access-Control-Allow-Origin": "*",
+              "Access-Control-Expose-Headers": "Content-Disposition, X-Ai-Mem-Export-Version, X-Ai-Mem-Export-Filename",
+            },
+          });
+        } finally {
+          try {
+            rmSync(tempPath, { force: true });
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      if (path === "/api/export/inspect" && req.method === "POST") {
+        const contentType = req.headers.get("content-type") || "";
+        let bytes: Uint8Array;
+        if (contentType.includes("multipart/form-data")) {
+          const form = await req.formData();
+          const file = form.get("file");
+          if (!(file instanceof File)) {
+            return json({ error: "Missing multipart file field 'file'" }, 400);
+          }
+          bytes = new Uint8Array(await file.arrayBuffer());
+        } else {
+          bytes = new Uint8Array(await req.arrayBuffer());
+        }
+        const preview = inspectExportBuffer(bytes);
+        return json(preview);
+      }
+
+      if (path === "/api/import" && req.method === "POST") {
+        const confirmed =
+          url.searchParams.get("confirmed") === "true" ||
+          url.searchParams.get("confirmed") === "1" ||
+          req.headers.get("x-ai-mem-confirm") === "true";
+        if (!confirmed) {
+          return json(
+            { error: "Import requires explicit user confirmation (confirmed=true)." },
+            400
+          );
+        }
+
+        const targetProjectId = url.searchParams.get("project") || undefined;
+        if (!targetProjectId) {
+          return json({ error: "Missing required query parameter: project" }, 400);
+        }
+
+        const contentType = req.headers.get("content-type") || "";
+        let bytes: Uint8Array;
+        if (contentType.includes("multipart/form-data")) {
+          const form = await req.formData();
+          const file = form.get("file");
+          if (!(file instanceof File)) {
+            return json({ error: "Missing multipart file field 'file'" }, 400);
+          }
+          bytes = new Uint8Array(await file.arrayBuffer());
+        } else {
+          bytes = new Uint8Array(await req.arrayBuffer());
+        }
+
+        const result = importExportBuffer(engine.store, bytes, { targetProjectId });
+        return json(result, 200);
       }
 
       if (path === "/api/stats" && req.method === "GET") {

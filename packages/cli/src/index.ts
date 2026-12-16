@@ -1,10 +1,16 @@
 #!/usr/bin/env bun
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import {
   AI_MEM_VERSION,
+  buildDefaultExportFilename,
   ensureDataDir,
+  exportProjectMemory,
   formatUpdateBannerLine,
+  importExportFile,
+  inspectExportFile,
+  listExportHistory,
   loadConfig,
   MemoryStore,
   refreshUpdateCheck,
@@ -465,6 +471,171 @@ async function cmdImportClaudeMem(args: string[]): Promise<void> {
   }
 }
 
+async function cmdExport(args: string[]): Promise<void> {
+  const cwd = getFlag(args, "--cwd") || process.cwd();
+  const projectArg = getFlag(args, "--project");
+  const branch = getFlag(args, "--branch");
+  const sinceLast = hasFlag(args, "--since-last");
+  const outArg = getFlag(args, "--out") || getFlag(args, "-o");
+
+  const config = loadConfig();
+  ensureDataDir(config);
+  const store = new MemoryStore(config.dbPath);
+  try {
+    let projectId: string;
+    let projectName: string;
+
+    if (projectArg) {
+      const match = store
+        .listProjects()
+        .find((p) => p.id === projectArg || p.name.toLowerCase() === projectArg.toLowerCase());
+      if (!match) {
+        console.error(`Project not found: ${projectArg}`);
+        process.exit(1);
+      }
+      projectId = match.id;
+      projectName = match.name;
+    } else {
+      const proj = resolveProjectInfo(cwd, false);
+      store.upsertProject(proj);
+      projectId = proj.id;
+      projectName = proj.name;
+    }
+
+    const prev = listExportHistory(store, projectId)[0];
+    const nextSeq = (prev?.exportSequence ?? 0) + 1;
+    const outputPath = resolve(outArg || buildDefaultExportFilename(projectName, nextSeq));
+
+    const res = exportProjectMemory(store, {
+      projectId,
+      outputPath,
+      gitBranch: branch,
+      sinceLast,
+    });
+
+    const m = res.meta;
+    console.log(`Exported ai-mem snapshot -> ${res.outputPath}`);
+    console.log(`  Repository:      ${m.sourceProjectName}${m.gitBranch ? ` (branch: ${m.gitBranch})` : ""}`);
+    console.log(`  Export version:  v${m.exportSequence} (ai-mem v${m.aiMemVersion}, schema v${m.schemaVersion})`);
+    console.log(`  Exported at:     ${m.exportedAt}`);
+    console.log(
+      `  Covered range:   ${
+        m.fromObservationId !== null && m.untilObservationId !== null
+          ? `obs #${m.fromObservationId} -> #${m.untilObservationId}`
+          : "no observations"
+      }${m.untilTimestamp ? ` (through ${m.untilTimestamp})` : ""}`
+    );
+    console.log(`  Contents:        ${m.observationCount} observations, ${m.handoffCount} handoffs`);
+  } finally {
+    store.close();
+  }
+}
+
+async function cmdImport(args: string[]): Promise<void> {
+  const fileArg = args.find((a) => !a.startsWith("-"));
+  if (!fileArg) {
+    console.error(
+      "Usage: ai-mem import <file.aimem.db> [--cwd <dir>] [--project <id|name>] [--inspect] [--yes]"
+    );
+    process.exit(1);
+  }
+  const filePath = resolve(fileArg);
+  const inspectOnly = hasFlag(args, "--inspect");
+  const autoYes = hasFlag(args, "--yes") || hasFlag(args, "-y");
+  const cwd = getFlag(args, "--cwd") || process.cwd();
+  const projectArg = getFlag(args, "--project");
+
+  const preview = inspectExportFile(filePath);
+  const m = preview.meta;
+
+  console.log("ai-mem Export File Summary");
+  console.log("──────────────────────────");
+  console.log(`  File:            ${filePath}`);
+  console.log(`  Source repo:     ${m.sourceProjectName}${m.sourceGitRemote ? ` (${m.sourceGitRemote})` : ""}`);
+  console.log(`  Export version:  v${m.exportSequence} (ai-mem v${m.aiMemVersion}, schema v${m.schemaVersion})`);
+  console.log(`  Exported at:     ${m.exportedAt}`);
+  console.log(
+    `  Covered range:   ${
+      m.fromObservationId !== null && m.untilObservationId !== null
+        ? `obs #${m.fromObservationId} -> #${m.untilObservationId}`
+        : "no observations"
+    }${m.untilTimestamp ? ` (through ${m.untilTimestamp})` : ""}`
+  );
+  console.log(`  Contents:        ${m.observationCount} observations, ${m.handoffCount} handoffs`);
+
+  if (preview.observations.length > 0) {
+    console.log("\n  Recent items in export:");
+    for (const o of preview.observations.slice(0, 5)) {
+      console.log(`    - [${o.harness}] (${o.type}) ${o.title}`);
+    }
+    if (preview.observations.length > 5) {
+      console.log(`    ... and ${preview.observations.length - 5} more`);
+    }
+  }
+
+  if (inspectOnly) {
+    return;
+  }
+
+  const config = loadConfig();
+  ensureDataDir(config);
+  const store = new MemoryStore(config.dbPath);
+  try {
+    let targetLabel: string;
+    let importOpts: { targetProjectId?: string; targetProject?: ReturnType<typeof resolveProjectInfo> };
+
+    if (projectArg) {
+      const match = store
+        .listProjects()
+        .find((p) => p.id === projectArg || p.name.toLowerCase() === projectArg.toLowerCase());
+      if (!match) {
+        console.error(`\nTarget project not found: ${projectArg}`);
+        process.exit(1);
+      }
+      targetLabel = match.name;
+      importOpts = { targetProjectId: match.id };
+    } else {
+      const targetProj = resolveProjectInfo(cwd, false);
+      targetLabel = `${targetProj.name} (${targetProj.rootPath})`;
+      importOpts = { targetProject: targetProj };
+    }
+
+    console.log(`\n  Target repo:     ${targetLabel}`);
+
+    if (!autoYes) {
+      if (!process.stdin.isTTY) {
+        console.error(
+          "\nImport aborted: confirmation required. Re-run interactively or pass --yes after inspecting."
+        );
+        process.exit(1);
+      }
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const answer = (
+          await rl.question(
+            `\nImport ${m.observationCount} observations & ${m.handoffCount} handoffs into "${targetLabel}"? [y/N] `
+          )
+        )
+          .trim()
+          .toLowerCase();
+        if (answer !== "y" && answer !== "yes") {
+          console.log("Import cancelled.");
+          return;
+        }
+      } finally {
+        rl.close();
+      }
+    }
+
+    const res = importExportFile(store, filePath, importOpts);
+    console.log(
+      `\nImported ${res.importedObservations} observations and ${res.importedHandoffs} handoffs into ${res.targetProjectName} (${res.skippedDuplicates} duplicate observations, ${res.skippedHandoffs} handoffs skipped).`
+    );
+  } finally {
+    store.close();
+  }
+}
+
 async function cmdService(args: string[]): Promise<void> {
   const action = args[0] || "status";
   const config = loadConfig();
@@ -524,6 +695,8 @@ Commands:
   ai-mem service <install|uninstall|status> [--binary]        Manage macOS launchd auto-start agent
   ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary]  Install native harness plugins
   ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]  Check for updates or self-update binary
+  ai-mem export [--cwd <dir>] [--project <p>] [--since-last] [--out <file>]  Export repo memory to SQLite file
+  ai-mem import <file.aimem.db> [--cwd <dir>] [--project <p>] [--inspect] [--yes]  Inspect & import shared memory
   ai-mem import-claude-mem [--db <path>]                      Migrate ~/.claude-mem/claude-mem.db
   ai-mem doctor                                               Inspect setup, DB, daemon, version & plugins
   ai-mem handoff [--cwd <dir>]                                Show live handoff context for repo
@@ -557,6 +730,12 @@ async function main(): Promise<void> {
       break;
     case "update":
       await cmdUpdate(rest);
+      break;
+    case "export":
+      await cmdExport(rest);
+      break;
+    case "import":
+      await cmdImport(rest);
       break;
     case "import-claude-mem":
       await cmdImportClaudeMem(rest);
