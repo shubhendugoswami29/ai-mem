@@ -5,9 +5,12 @@ import { createInterface } from "node:readline/promises";
 import {
   AI_MEM_VERSION,
   buildDefaultExportFilename,
+  disableAutoImport,
   ensureDataDir,
   exportProjectMemory,
   formatUpdateBannerLine,
+  importClaudeCodeMemory,
+  importClaudeMemDatabase,
   importExportFile,
   inspectExportFile,
   listExportHistory,
@@ -35,7 +38,6 @@ import {
   wirePiGlobalConfig,
   writePluginBundle,
 } from "./install.ts";
-import { importClaudeMemDatabase } from "./importer.ts";
 import {
   getLaunchAgentPath,
   installLaunchdService,
@@ -280,6 +282,7 @@ async function cmdInstall(args: string[]): Promise<void> {
 
   const config = loadConfig();
   writeDefaultConfigIfMissing(config);
+  if (hasFlag(args, "--no-import")) disableAutoImport(config);
 
   for (const harness of harnesses) {
     const targetDir = outRoot ? resolve(outRoot, harness) : undefined;
@@ -465,6 +468,24 @@ async function cmdImportClaudeMem(args: string[]): Promise<void> {
     }
     console.log(
       `Imported ${res.importedObservations} observations across ${res.projectsDiscovered} project(s) from ${res.sourcePath} (${res.skippedDuplicates} duplicates skipped).`
+    );
+  } finally {
+    store.close();
+  }
+}
+
+async function cmdImportClaudeCode(args: string[]): Promise<void> {
+  const config = loadConfig();
+  ensureDataDir(config);
+  const store = new MemoryStore(config.dbPath);
+  try {
+    const res = importClaudeCodeMemory(store, getFlag(args, "--dir"));
+    if (!res.found) {
+      console.log(`No Claude Code directory found at ${res.sourceDir}`);
+      return;
+    }
+    console.log(
+      `Imported ${res.imported} and updated ${res.updated} memories across ${res.projectsDiscovered} project(s) from ${res.sourceDir} (${res.unchanged} unchanged).`
     );
   } finally {
     store.close();
@@ -693,11 +714,12 @@ Commands:
   ai-mem tool <mem_handoff|mem_search|mem_timeline|mem_get|mem_save>  Execute a memory tool via stdin JSON
   ai-mem daemon <start|run|stop|status>                       Manage local memory daemon + SSE viewer
   ai-mem service <install|uninstall|status> [--binary]        Manage macOS launchd auto-start agent
-  ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary]  Install native harness plugins
+  ai-mem install [--all|--claude|--codex|--agy|--pi] [--binary] [--no-import]  Install native harness plugins
   ai-mem update [--check] [--yes] [--version vX.Y.Z] [--force]  Check for updates or self-update binary
   ai-mem export [--cwd <dir>] [--project <p>] [--since-last] [--out <file>]  Export repo memory to SQLite file
   ai-mem import <file.aimem.db> [--cwd <dir>] [--project <p>] [--inspect] [--yes]  Inspect & import shared memory
   ai-mem import-claude-mem [--db <path>]                      Migrate ~/.claude-mem/claude-mem.db
+  ai-mem import-claude-code [--dir <path>]                    Import Claude Code memory files & CLAUDE.md
   ai-mem doctor                                               Inspect setup, DB, daemon, version & plugins
   ai-mem handoff [--cwd <dir>]                                Show live handoff context for repo
   ai-mem search <query> [--harness <h>] [--all]               Hybrid vector + FTS5 search
@@ -739,6 +761,9 @@ async function main(): Promise<void> {
       break;
     case "import-claude-mem":
       await cmdImportClaudeMem(rest);
+      break;
+    case "import-claude-code":
+      await cmdImportClaudeCode(rest);
       break;
     case "doctor":
       await cmdDoctor();

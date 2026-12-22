@@ -7,10 +7,10 @@ import {
   computeLocalEmbedding,
   cosineSimilarity,
   getDefaultConfig,
+  importClaudeMemDatabase,
   MemoryStore,
 } from "@ai-mem/core";
 import { createDaemonFetchHandler, MemoryEngine } from "@ai-mem/daemon";
-import { importClaudeMemDatabase } from "../packages/cli/src/importer.ts";
 import {
   checkInstalledPlugins,
   wireClaudeGlobalConfig,

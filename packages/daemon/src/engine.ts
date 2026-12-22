@@ -12,7 +12,7 @@ import { synthesizeEvents } from "./observer.ts";
 import { extractTranscriptEnrichments, readTranscriptDelta } from "./transcript-tailer.ts";
 
 export interface StreamNotification {
-  kind: "observation" | "handoff" | "session" | "event";
+  kind: "observation" | "handoff" | "session" | "event" | "refresh";
   timestamp: string;
   projectId: string;
   harness?: string;
@@ -39,6 +39,11 @@ export class MemoryEngine {
   subscribe(listener: StreamListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Tells open viewers to reload after a bulk change that isn't tied to one project. */
+  notifyRefresh(): void {
+    this.emit({ kind: "refresh", timestamp: new Date().toISOString(), projectId: "" });
   }
 
   private emit(note: StreamNotification): void {

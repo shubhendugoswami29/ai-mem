@@ -1611,6 +1611,11 @@ export function renderViewerHtml(): string {
       exportHistoryCache = await expRes.json();
     }
 
+    // /api/search returns only the newest memories, so repo totals come from /api/projects
+    function repoCardCount(g) {
+      return g.handoffs.length + Math.max(g.project.observationCount || 0, g.observations.length);
+    }
+
     function buildRepoGroups() {
       const projMap = new Map();
       for (const p of projectsCache) {
@@ -1648,17 +1653,18 @@ export function renderViewerHtml(): string {
       }
 
       const groups = Array.from(projMap.values()).filter((g) => {
-        if (hasQueryFilter) return g.observations.length > 0;
-        return g.observations.length > 0 || g.handoffs.length > 0;
+        // On the home page the search box filters repo cards by text in renderRepoHome
+        if (selectedRepoId && hasQueryFilter) return g.observations.length > 0;
+        return repoCardCount(g) > 0;
       });
 
       groups.sort((a, b) => {
         const aTime = Math.max(
-          a.observations[0] ? Date.parse(a.observations[0].createdAt) : 0,
+          a.project.latestObservationAt ? Date.parse(a.project.latestObservationAt) : 0,
           a.handoffs[0] ? Date.parse(a.handoffs[0].updatedAt) : 0
         );
         const bTime = Math.max(
-          b.observations[0] ? Date.parse(b.observations[0].createdAt) : 0,
+          b.project.latestObservationAt ? Date.parse(b.project.latestObservationAt) : 0,
           b.handoffs[0] ? Date.parse(b.handoffs[0].updatedAt) : 0
         );
         return bTime - aTime;
@@ -1680,7 +1686,7 @@ export function renderViewerHtml(): string {
 
     function renderRepoStrip(groups) {
       const strip = document.getElementById('repoStrip');
-      const totalCards = groups.reduce((acc, g) => acc + g.handoffs.length + g.observations.length, 0);
+      const totalCards = groups.reduce((acc, g) => acc + repoCardCount(g), 0);
 
       const allPill =
         '<button class="repo-pill' +
@@ -1694,13 +1700,13 @@ export function renderViewerHtml(): string {
           const harnesses = Array.from(
             new Set([
               ...g.handoffs.map((h) => h.lastHarness),
-              ...g.observations.map((o) => o.harness),
+              ...(g.project.harnesses || []),
             ])
           );
           const dots = harnesses
             .map((h) => '<span class="sig ' + harnessDotClass(h) + '"></span>')
             .join('');
-          const count = g.handoffs.length + g.observations.length;
+          const count = repoCardCount(g);
           return (
             '<button class="repo-pill' +
             (selectedRepoId === g.project.id ? " active" : "") +
@@ -1735,6 +1741,10 @@ export function renderViewerHtml(): string {
               ' ' +
               g.handoffs.map((h) => h.goal + ' ' + h.gitBranch).join(' ') +
               ' ' +
+              (g.project.latestObservationTitle || '') +
+              ' ' +
+              (g.project.branches || []).join(' ') +
+              ' ' +
               g.observations.map((o) => o.title).join(' ')
             ).toLowerCase();
             return hay.includes(q);
@@ -1763,19 +1773,19 @@ export function renderViewerHtml(): string {
             const branches = Array.from(
               new Set([
                 ...g.handoffs.map((h) => h.gitBranch),
-                ...g.observations.map((o) => o.gitBranch),
+                ...(g.project.branches || []),
               ])
             ).slice(0, 3);
             const harnesses = Array.from(
               new Set([
                 ...g.handoffs.map((h) => h.lastHarness),
-                ...g.observations.map((o) => o.harness),
+                ...(g.project.harnesses || []),
               ])
             );
             const latestIso =
-              g.observations[0]?.createdAt || g.handoffs[0]?.updatedAt || g.project.createdAt;
-            const latestGoal = g.handoffs[0]?.goal || g.observations[0]?.title || '';
-            const totalChats = g.observations.length;
+              g.project.latestObservationAt || g.handoffs[0]?.updatedAt || g.project.createdAt;
+            const latestGoal = g.handoffs[0]?.goal || g.project.latestObservationTitle || '';
+            const totalChats = g.project.observationCount || 0;
             const handoffCount = g.handoffs.length;
 
             return (
@@ -2017,6 +2027,14 @@ export function renderViewerHtml(): string {
             .join('');
 
           const totalCards = g.handoffs.length + g.observations.length;
+          const filtered = ['searchInput', 'harnessFilter', 'typeFilter'].some(
+            (id) => document.getElementById(id).value.trim() !== ""
+          );
+          const storedCards = repoCardCount(g);
+          const cardsLabel =
+            !filtered && storedCards > totalCards
+              ? 'NEWEST ' + totalCards + ' OF ' + storedCards + ' CARDS'
+              : totalCards + ' CARDS';
           const cardsHtml = [
             ...g.handoffs.map((h, i) => renderHandoffCardHtml(h, i, totalCards)),
             ...g.observations.map((o, i) => renderObsCardHtml(o, g.handoffs.length + i, totalCards)),
@@ -2049,7 +2067,7 @@ export function renderViewerHtml(): string {
               '<aside class="repo-rail">' +
                 '<div class="repo-index">' +
                   '<span>REPO ' + String(repoIdx + 1).padStart(2, '0') + '</span>' +
-                  '<span>' + totalCards + ' CARDS</span>' +
+                  '<span>' + cardsLabel + '</span>' +
                 '</div>' +
                 (ownerPart ? '<div class="repo-owner">' + esc(ownerPart) + ' /</div>' : '') +
                 '<h2 class="repo-name">' + esc(repoShortName) + '</h2>' +

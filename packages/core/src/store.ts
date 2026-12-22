@@ -21,6 +21,7 @@ import type {
   ObservationType,
   ProjectInfo,
   ProjectRecord,
+  ProjectSummary,
   RawEventRecord,
   SearchFilter,
   SessionRecord,
@@ -256,13 +257,15 @@ export class MemoryStore {
       if (candidateNames.length > 0) {
         const aliases = this.db
           .query(
-            `SELECT id, name FROM projects
+            `SELECT id, name, root_path FROM projects
              WHERE id != ?1 AND git_remote IS NULL`
           )
-          .all(project.id) as Array<{ id: string; name: string }>;
+          .all(project.id) as Array<{ id: string; name: string; root_path: string }>;
 
         const matchingAliasIds = aliases
           .filter((a) => {
+            // A real path elsewhere is a different repo that happens to share the folder name
+            if (isAbsolute(a.root_path)) return a.root_path === project.rootPath;
             const lower = a.name.toLowerCase();
             return candidateNames.some((c) => lower === c || lower.startsWith(`${c}/`));
           })
@@ -334,6 +337,47 @@ export class MemoryStore {
       gitRemote: r.git_remote,
       createdAt: r.created_at,
     }));
+  }
+
+  listProjectSummaries(): ProjectSummary[] {
+    const totals = this.db
+      .query(
+        `SELECT p.id,
+           (SELECT COUNT(*) FROM observations o WHERE o.project_id = p.id) AS observations,
+           (SELECT COUNT(*) FROM handoffs h WHERE h.project_id = p.id) AS handoffs,
+           (SELECT o.id FROM observations o WHERE o.project_id = p.id
+             ORDER BY o.created_at DESC, o.id DESC LIMIT 1) AS latest_id
+         FROM projects p`
+      )
+      .all() as Array<{ id: string; observations: number; handoffs: number; latest_id: number | null }>;
+    const totalsById = new Map(totals.map((t) => [t.id, t]));
+
+    const groups = this.db
+      .query(
+        `SELECT project_id, harness, git_branch FROM observations
+         GROUP BY project_id, harness, git_branch
+         ORDER BY MAX(created_at) DESC`
+      )
+      .all() as Array<{ project_id: string; harness: HarnessName; git_branch: string }>;
+
+    const latest = this.db.query("SELECT title, created_at FROM observations WHERE id = ?1");
+
+    return this.listProjects().map((project) => {
+      const t = totalsById.get(project.id);
+      const own = groups.filter((g) => g.project_id === project.id);
+      const newest = t?.latest_id
+        ? (latest.get(t.latest_id) as { title: string; created_at: string } | null)
+        : null;
+      return {
+        ...project,
+        observationCount: t?.observations ?? 0,
+        handoffCount: t?.handoffs ?? 0,
+        latestObservationAt: newest?.created_at ?? null,
+        latestObservationTitle: newest?.title ?? null,
+        harnesses: Array.from(new Set(own.map((g) => g.harness))),
+        branches: Array.from(new Set(own.map((g) => g.git_branch))),
+      };
+    });
   }
 
   upsertSession(input: {

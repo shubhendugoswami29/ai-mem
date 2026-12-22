@@ -4,6 +4,20 @@ All notable changes to **`ai-mem`** ([https://aimem.tech](https://aimem.tech)) a
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Claude Code memory importer:** Imports `~/.claude/projects/*/memory/*.md`, repo `CLAUDE.md` files, and the global `CLAUDE.md`. Also available as `ai-mem import-claude-code`.
+- **Automatic import on daemon start** for Claude Code memory and `claude-mem`. Opt out with `--no-import`, `AI_MEM_NO_IMPORT=1`, or `autoImport` in `config.json`. If you installed an earlier version with `--no-import`, set this again: older versions didn't save that choice.
+
+### Changed
+- `.aimem.db` exports leave out Claude Code's private memory notes.
+- The viewer now refreshes when another process changes the database, such as a CLI import or save.
+
+### Fixed
+- The viewer home page hid repositories whose memories were all older than the newest 100 overall, and undercounted the rest.
+- Local repositories without a git remote were merged when they shared a folder name.
+
 ## [0.2.0] — 2026-12-10
 
 ### Added

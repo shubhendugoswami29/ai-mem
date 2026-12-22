@@ -66,6 +66,16 @@ export interface ProjectRecord {
   createdAt: string;
 }
 
+/** A project plus totals over everything stored for it, however old. */
+export interface ProjectSummary extends ProjectRecord {
+  observationCount: number;
+  handoffCount: number;
+  latestObservationAt: string | null;
+  latestObservationTitle: string | null;
+  harnesses: HarnessName[];
+  branches: string[];
+}
+
 export interface SessionRecord {
   id: string;
   projectId: string;
@@ -184,6 +194,11 @@ export interface AiMemConfig {
     maxTokens: number;
     includeGitStatus: boolean;
     recentObservationsLimit: number;
+  };
+  /** Memory the daemon imports by itself on start. */
+  autoImport: {
+    claudeMem: boolean;
+    claudeCode: boolean;
   };
 }
 
