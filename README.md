@@ -62,7 +62,9 @@ Target specific harnesses only:
 curl -fsSL https://raw.githubusercontent.com/shubhendugoswami29/ai-mem/main/install.sh | sh -s -- --codex --agy --pi
 ```
 
-The installer downloads the prebuilt standalone binary (with SHA-256 checksum verification) or builds from source automatically, wires Antigravity, Claude Code, Codex CLI & Pi, imports `~/.claude-mem/claude-mem.db` if present, starts the local background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
+The installer downloads the prebuilt standalone binary (with SHA-256 checksum verification) or builds from source automatically, wires Antigravity, Claude Code, Codex CLI & Pi, starts the local background daemon (`launchd` on macOS), and runs `ai-mem doctor`.
+
+Existing memory is imported automatically when the daemon starts, so it shows in the viewer before your first chat. See [Importing Existing Memory](#importing-existing-memory), or pass `--no-import` to turn it off.
 
 ### Option B: Build from Source
 
@@ -98,11 +100,31 @@ When `ai-memd` is running, open **[http://127.0.0.1:37888](http://127.0.0.1:3788
 
 ---
 
+## Importing Existing Memory
+
+The daemon imports these by itself and refreshes any open viewer tab:
+
+| Source | When | Notes |
+| :--- | :--- | :--- |
+| `~/.claude/projects/*/memory/*.md` | On start, then every 5 minutes | Claude Code's private notes per project. **Left out of `.aimem.db` exports.** |
+| `CLAUDE.md`, `.claude/CLAUDE.md` in repos you've used with Claude Code | On start, then every 5 minutes | `CLAUDE.local.md` is not imported. |
+| `~/.claude/CLAUDE.md` | On start, then every 5 minutes | Shown as its own "Claude Code (global)" card. |
+| `~/.claude-mem/claude-mem.db` | On start | Keeps original timestamps. |
+
+- Imports never modify the source files, and unchanged files are skipped.
+- Editing a file replaces its imported memory. Deleting the file keeps the imported memory.
+- A memory you delete in ai-mem stays deleted until its source file changes.
+- Past Claude Code chat transcripts are not imported.
+
+To turn this off, set `"autoImport": { "claudeMem": false, "claudeCode": false }` in `~/.ai-mem/config.json` and restart the daemon.
+
+---
+
 ## CLI Reference
 
 | Command | Description |
 | :--- | :--- |
-| `ai-mem install [--all\|--claude\|--codex\|--agy\|--pi] [--binary <path>]` | Install native plugins/extensions and wire global configs idempotently |
+| `ai-mem install [--all\|--claude\|--codex\|--agy\|--pi] [--binary <path>] [--no-import]` | Install native plugins/extensions and wire global configs idempotently |
 | `ai-mem daemon <start\|run\|stop\|status>` | Manage local IPC daemon (`~/.ai-mem/ai-memd.sock`), Streamable HTTP `/mcp`, and SSE viewer (`127.0.0.1:37888`) |
 | `ai-mem service <install\|uninstall\|status> [--binary <path>]` | Install or remove the macOS `launchd` auto-start agent (`com.ai-mem.daemon`) |
 | `ai-mem doctor` | Check SQLite WAL/FTS5 health, daemon status, version/updates, and all 4 harness integrations |
@@ -110,6 +132,7 @@ When `ai-memd` is running, open **[http://127.0.0.1:37888](http://127.0.0.1:3788
 | `ai-mem export [--cwd <dir>] [--project <id\|name>] [--branch <branch>] [--since-last] [--out <file>]` | Export a repository's memory to a portable versioned SQLite `.aimem.db` file with date & observation watermarks |
 | `ai-mem import <file.aimem.db> [--cwd <dir>] [--project <id\|name>] [--inspect] [--yes]` | Inspect a `.aimem.db` export and import it into a target repository (always confirms interactively unless `--yes`) |
 | `ai-mem import-claude-mem [--db <path>]` | Idempotently migrate observations and timestamps from `~/.claude-mem/claude-mem.db` |
+| `ai-mem import-claude-code [--dir <path>]` | Import Claude Code's memory files and `CLAUDE.md` instructions (default `~/.claude`) |
 | `ai-mem handoff [--cwd <dir>]` | Print the active Live Handoff Card and rendered `<ai-mem-context>` for the current repo/branch |
 | `ai-mem search <query> [--harness <h>] [--all] [--limit N]` | Run hybrid FTS5 + semantic vector RRF search from your terminal |
 | `ai-mem save --title "..." --narrative "..." [opts]` | Pin an architectural decision, bugfix, gotcha, or handoff note from the CLI |
@@ -140,6 +163,10 @@ Configuration lives at `~/.ai-mem/config.json` (auto-created on first run):
   "handoff": {
     "maxTokens": 450,
     "recentObservationsLimit": 8
+  },
+  "autoImport": {
+    "claudeMem": true,
+    "claudeCode": true
   }
 }
 ```
@@ -152,6 +179,7 @@ Configuration lives at `~/.ai-mem/config.json` (auto-created on first run):
 | `AI_MEM_PORT` | Override local daemon/viewer HTTP port (default `37888`) |
 | `AI_MEM_OBSERVER_PROVIDER` | `auto` \| `gemini` \| `openai` \| `anthropic` \| `ollama` \| `heuristic` |
 | `AI_MEM_EMBEDDINGS_PROVIDER` | `local-hash` \| `ollama` \| `openai` \| `gemini` \| `none` |
+| `AI_MEM_NO_IMPORT` | Set to `1` to disable automatic import of existing memory |
 | `AI_MEM_NO_UPDATE_CHECK` | Set to `1` to disable background update checks and banners |
 
 ### Privacy Controls

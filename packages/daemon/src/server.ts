@@ -20,6 +20,7 @@ import {
   type ObservationType,
 } from "@ai-mem/core";
 import { renderViewerHtml } from "@ai-mem/viewer";
+import { runAutoImport, type AutoImportSources } from "./auto-import.ts";
 import { MemoryEngine } from "./engine.ts";
 
 export interface DaemonHandle {
@@ -201,7 +202,7 @@ export function createDaemonFetchHandler(
       }
 
       if (path === "/api/projects" && req.method === "GET") {
-        return json(engine.store.listProjects());
+        return json(engine.store.listProjectSummaries());
       }
 
       if (path === "/api/exports" && req.method === "GET") {
@@ -394,11 +395,37 @@ export function startDaemon(
 
   writeFileSync(config.pidPath, String(process.pid), "utf8");
 
+  // data_version changes when another process (CLI import, save, delete) commits to the DB
+  const readDataVersion = () =>
+    (engine.store.db.query("PRAGMA data_version").get() as { data_version: number }).data_version;
+  let dataVersion = readDataVersion();
+
   // Periodic inbox drain + raw event pruning
   void engine.drainInbox();
   const inboxTimer = setInterval(() => {
     void engine.drainInbox();
+    const current = readDataVersion();
+    if (current !== dataVersion) {
+      dataVersion = current;
+      engine.notifyRefresh();
+    }
   }, 2500);
+
+  // Import existing memory in the background, then keep picking up new and edited files
+  const importAbort = new AbortController();
+  let importing = false;
+  const autoImport = async (sources?: AutoImportSources) => {
+    if (importing) return;
+    importing = true;
+    try {
+      await runAutoImport(engine, importAbort.signal, sources);
+    } finally {
+      importing = false;
+    }
+  };
+  void autoImport();
+  // claude-mem is a one-time migration that reads its whole database, so it isn't repeated
+  const importTimer = setInterval(() => void autoImport({ skipClaudeMem: true }), 5 * 60_000);
 
   const pruneTimer = setInterval(() => {
     engine.store.pruneOldRawEvents(config.observer.maxRawRetentionDays);
@@ -411,6 +438,8 @@ export function startDaemon(
   }, 12 * 3_600_000);
 
   const stop = () => {
+    importAbort.abort();
+    clearInterval(importTimer);
     clearInterval(inboxTimer);
     clearInterval(pruneTimer);
     clearInterval(updateTimer);

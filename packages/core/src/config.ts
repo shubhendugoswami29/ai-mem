@@ -40,6 +40,10 @@ export function getDefaultConfig(homeDir = resolveHomeDir()): AiMemConfig {
       includeGitStatus: true,
       recentObservationsLimit: 8,
     },
+    autoImport: {
+      claudeMem: process.env.AI_MEM_NO_IMPORT !== "1",
+      claudeCode: process.env.AI_MEM_NO_IMPORT !== "1",
+    },
   };
 }
 
@@ -53,6 +57,7 @@ interface ConfigFileShape {
   observer?: Partial<AiMemConfig["observer"]>;
   embeddings?: Partial<AiMemConfig["embeddings"]>;
   handoff?: Partial<AiMemConfig["handoff"]>;
+  autoImport?: Partial<AiMemConfig["autoImport"]>;
 }
 
 export function loadConfig(homeDir = resolveHomeDir()): AiMemConfig {
@@ -85,6 +90,10 @@ export function loadConfig(homeDir = resolveHomeDir()): AiMemConfig {
         ...defaults.handoff,
         ...(parsed.handoff ?? {}),
       },
+      autoImport:
+        process.env.AI_MEM_NO_IMPORT === "1"
+          ? defaults.autoImport
+          : { ...defaults.autoImport, ...(parsed.autoImport ?? {}) },
     };
   } catch {
     return defaults;
@@ -100,7 +109,17 @@ export function writeDefaultConfigIfMissing(config: AiMemConfig): void {
       observer: config.observer,
       embeddings: config.embeddings,
       handoff: config.handoff,
+      autoImport: config.autoImport,
     };
     writeFileSync(jsonConfigPath, JSON.stringify(template, null, 2) + "\n", "utf8");
   }
+}
+
+/** Persists the opt-out so daemons started later (e.g. by launchd) honor it too. */
+export function disableAutoImport(config: AiMemConfig): void {
+  writeDefaultConfigIfMissing(config);
+  const jsonConfigPath = join(config.homeDir, "config.json");
+  const parsed = JSON.parse(readFileSync(jsonConfigPath, "utf8")) as ConfigFileShape;
+  parsed.autoImport = { claudeMem: false, claudeCode: false };
+  writeFileSync(jsonConfigPath, JSON.stringify(parsed, null, 2) + "\n", "utf8");
 }

@@ -6,3 +6,5 @@ export * from "./embeddings.ts";
 export * from "./store.ts";
 export * from "./updater.ts";
 export * from "./share.ts";
+export * from "./importers/claude-mem.ts";
+export * from "./importers/claude-code.ts";

@@ -9,7 +9,7 @@
 #   AI_MEM_VERSION     Release tag or "latest" (default: latest)
 #   AI_MEM_INSTALL_DIR Target binary directory (default: $HOME/.local/bin)
 #   AI_MEM_NO_SERVICE  Set to 1 to skip launchd/daemon startup
-#   AI_MEM_NO_IMPORT   Set to 1 to skip auto-importing ~/.claude-mem/claude-mem.db
+#   AI_MEM_NO_IMPORT   Set to 1 to skip auto-importing claude-mem and Claude Code memory
 
 set -eu
 
@@ -47,7 +47,7 @@ Options:
   --codex        Install OpenAI Codex CLI plugin + global hooks/MCP only
   --pi           Install Pi coding agent native extension + skill/rules only
   --no-service   Skip macOS launchd / background daemon startup
-  --no-import    Skip migrating ~/.claude-mem/claude-mem.db if present
+  --no-import    Never auto-import existing claude-mem or Claude Code memory
 EOF
       exit 0
       ;;
@@ -174,6 +174,11 @@ main() {
 
   if ! download_release_binary; then
     build_from_source
+  fi
+
+  # Saved to config.json so the daemon honors it on every start
+  if [ "$NO_IMPORT" = "1" ]; then
+    HARNESS_FLAGS="$HARNESS_FLAGS --no-import"
   fi
 
   info "Wiring harness plugins (${HARNESS_FLAGS# })..."

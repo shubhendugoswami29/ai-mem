@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { redactText } from "./redactor.ts";
+import { CLAUDE_AUTO_MEMORY_CONCEPT } from "./importers/claude-code.ts";
 import type { MemoryStore } from "./store.ts";
 import type {
   HandoffCard,
@@ -235,8 +236,9 @@ export function exportProjectMemory(
   const exportSequence = (prevExport?.exportSequence ?? 0) + 1;
   const sinceObsId = options.sinceLast && prevExport?.untilObservationId ? prevExport.untilObservationId : 0;
 
-  const clauses: string[] = ["project_id = ?"];
-  const params: Array<string | number> = [project.id];
+  // Exports are made to be shared, so Claude's private notes about the user stay out
+  const clauses: string[] = ["project_id = ?", "concepts_json NOT LIKE ?"];
+  const params: Array<string | number> = [project.id, `%"${CLAUDE_AUTO_MEMORY_CONCEPT}"%`];
   if (options.gitBranch) {
     clauses.push("git_branch = ?");
     params.push(options.gitBranch);
